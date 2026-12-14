@@ -59,3 +59,56 @@ def isolated_credentials(monkeypatch, tmp_path_factory):
 @pytest.fixture
 def fixtures() -> Path:
     return FIXTURES
+
+
+class RouteOpener:
+    """A fake ``http`` opener answering from a table.
+
+    ``routes`` maps ``"METHOD URL"`` (or just ``"URL"`` for any method) to an
+    int status, a :class:`bib_curator.http.Response`, ``"refused"``,
+    ``"timeout"``, or bytes/str (a 200 with that body). The URL is matched
+    without its query string first, then in full. Every request is recorded in
+    ``requests`` as ``(method, full_url, headers)``.
+    """
+
+    def __init__(self, routes):
+        self.routes = dict(routes)
+        self.requests = []
+
+    def _lookup(self, method, url):
+        base = url.split("?", 1)[0]
+        for key in (f"{method} {url}", url, f"{method} {base}", base):
+            if key in self.routes:
+                return self.routes[key]
+        raise AssertionError(f"unexpected request in test: {method} {url}")
+
+    def __call__(self, request, timeout, follow_redirects):
+        import urllib.error
+
+        method = request.get_method()
+        self.requests.append((method, request.full_url, dict(request.header_items())))
+        value = self._lookup(method, request.full_url)
+        if value == "refused":
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+        if value == "timeout":
+            raise TimeoutError("timed out")
+        if isinstance(value, int):
+            return http.Response(status=value)
+        if isinstance(value, (bytes, str)):
+            body = value.encode() if isinstance(value, str) else value
+            return http.Response(status=200, body=body)
+        return http.Response(status=value.status, headers=dict(value.headers), body=value.body)
+
+
+@pytest.fixture
+def web():
+    """Install a :class:`RouteOpener`; call ``web(routes)`` to set its table."""
+    opener = RouteOpener({})
+
+    def install(routes):
+        opener.routes = dict(routes)
+        return opener
+
+    http.set_opener(opener)
+    install.opener = opener
+    return install

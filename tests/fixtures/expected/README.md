@@ -11,3 +11,10 @@ Recorded with:
     extract_bibliography.py nocites.tex sample.bib OUT                      -> prune_none.*
     check_cite_order.py sample.tex sample.bib                               -> cite_order_sample.out
     check_cite_order.py sorted.tex sample.bib                               -> cite_order_sorted.out
+
+`verify_links.out` and `verify_links.requests.json` come from the original
+`check_bib_links.py` (same commit) run on `links.tex` and `links.bib` with
+`urllib` replaced by a fake opener answering from
+`http/links_responses.json` (status code, `"refused"` for a refused
+connection, `"timeout"` for a timeout): its printed table and summary (exit
+code 1), and the requests it made, in order.

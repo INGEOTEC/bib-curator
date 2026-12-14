@@ -1,0 +1,60 @@
+"""CrossRef: work metadata by DOI (``https://api.crossref.org/works/<doi>``)."""
+
+from __future__ import annotations
+
+import urllib.parse
+
+from .. import http
+from . import Record
+
+NAME = "CrossRef"
+API = "https://api.crossref.org/works/"
+
+
+def _years(message: dict) -> list[int]:
+    years = []
+    for name in ("issued", "published-print", "published-online", "published"):
+        parts = (message.get(name) or {}).get("date-parts") or []
+        if parts and parts[0] and parts[0][0]:
+            year = int(parts[0][0])
+            if year not in years:
+                years.append(year)
+    return years
+
+
+def parse(data: dict) -> Record:
+    """A :class:`Record` from the JSON CrossRef answers for one work."""
+    message = data.get("message", data)
+    authors = []
+    for author in message.get("author") or []:
+        authors.append(author.get("family") or author.get("name") or "")
+    venues = []
+    for name in ("container-title", "short-container-title"):
+        for title in message.get(name) or []:
+            if title and title not in venues:
+                venues.append(title)
+    titles = message.get("title") or []
+    return Record(
+        source=NAME,
+        title=titles[0] if titles else "",
+        authors=authors,
+        venues=venues,
+        years=_years(message),
+        doi=message.get("DOI", ""),
+    )
+
+
+def fetch(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> Record | None:
+    """The record of ``doi``, or ``None`` when CrossRef does not know it (404)."""
+    url = API + urllib.parse.quote(doi, safe="/:;()")
+    response = http.get(url, timeout=timeout, headers={"Accept": "application/json"})
+    if response.status == 404:
+        return None
+    if not response.ok:
+        raise http.StatusError(f"GET {response.url}: HTTP {response.status}", url=response.url,
+                               status=response.status)
+    try:
+        return parse(response.json())
+    except (ValueError, AttributeError, TypeError):
+        raise http.StatusError(f"GET {response.url}: unexpected answer", url=response.url,
+                               status=response.status) from None

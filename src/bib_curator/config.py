@@ -31,6 +31,9 @@ from .credentials import KNOWN_NAMES
 CONFIG_FILENAME = ".bib-curator.json"
 DEFAULT_TIMEOUT = 20.0
 
+# The checks ``verify`` can run, in the order it runs them.
+KNOWN_CHECKS = ("verify-links", "verify-metadata", "key-names", "cite-order", "guard")
+
 FIELDS = ("manuscripts", "key_pattern", "checks", "guard_ref", "sources", "timeout")
 
 _SECRET_WORD_RE = re.compile(r"key|token|secret|password", re.IGNORECASE)
@@ -102,6 +105,18 @@ def _string_list(path: Path, name: str, value) -> tuple[str, ...] | None:
     return tuple(value)
 
 
+def _checks(path: Path, value) -> tuple[str, ...] | None:
+    checks = _string_list(path, "checks", value)
+    if checks is not None:
+        unknown = [c for c in checks if c not in KNOWN_CHECKS]
+        if unknown:
+            raise ConfigError(
+                f"{path}: unknown check(s) in 'checks': {', '.join(unknown)} "
+                f"(known: {', '.join(KNOWN_CHECKS)})"
+            )
+    return checks
+
+
 def parse_config(data, path: Path) -> Config:
     """Validate the decoded JSON of ``path`` and build a :class:`Config`."""
     if not isinstance(data, dict):
@@ -157,7 +172,7 @@ def parse_config(data, path: Path) -> Config:
         path=path,
         manuscripts=tuple(manuscripts),
         key_pattern=key_pattern,
-        checks=_string_list(path, "checks", data.get("checks")),
+        checks=_checks(path, data.get("checks")),
         guard_ref=guard_ref,
         sources=_string_list(path, "sources", data.get("sources")),
         timeout=float(timeout),

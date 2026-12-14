@@ -64,10 +64,13 @@ DEFAULT_BACKOFF = 1.0
 class RequestError(BibCuratorError):
     """A request failed. ``url`` is already redacted."""
 
-    def __init__(self, message: str, url: str = "", status: int | None = None):
+    def __init__(self, message: str, url: str = "", status: int | None = None, reason: str = ""):
         super().__init__(message)
         self.url = url
         self.status = status
+        #: For connection failures, the low-level reason (``timed out``,
+        #: ``[Errno 111] Connection refused``), redacted like the message.
+        self.reason = reason
 
 
 class ConnectionFailed(RequestError):
@@ -269,6 +272,8 @@ def request(
     shown_url = redact_text(redact_url(full_url), secrets)
 
     def fail(cls, message, **kwargs):
+        if "reason" in kwargs:
+            kwargs["reason"] = redact_text(str(kwargs["reason"]), secrets)
         return cls(redact_text(message, secrets), url=shown_url, **kwargs)
 
     attempts = max(0, retries) + 1
@@ -279,18 +284,21 @@ def request(
         req = urllib.request.Request(full_url, headers=all_headers, method=method)
         try:
             response = _opener(req, timeout, follow_redirects)
-        except (TimeoutError, socket.timeout):
-            last_error = fail(RequestTimeout, f"{method} {shown_url}: no answer after {timeout:g} s")
+        except (TimeoutError, socket.timeout) as exc:
+            last_error = fail(RequestTimeout, f"{method} {shown_url}: no answer after {timeout:g} s",
+                              reason=str(exc) or "timed out")
             continue
         except urllib.error.URLError as exc:
             reason = exc.reason
             if isinstance(reason, (TimeoutError, socket.timeout)):
-                last_error = fail(RequestTimeout, f"{method} {shown_url}: no answer after {timeout:g} s")
+                last_error = fail(RequestTimeout, f"{method} {shown_url}: no answer after {timeout:g} s",
+                                  reason=str(reason) or "timed out")
             else:
-                last_error = fail(ConnectionFailed, f"{method} {shown_url}: cannot connect ({reason})")
+                last_error = fail(ConnectionFailed, f"{method} {shown_url}: cannot connect ({reason})",
+                                  reason=str(reason))
             continue
         except OSError as exc:
-            last_error = fail(ConnectionFailed, f"{method} {shown_url}: cannot connect ({exc})")
+            last_error = fail(ConnectionFailed, f"{method} {shown_url}: cannot connect ({exc})", reason=str(exc))
             continue
 
         response.url = shown_url
@@ -335,3 +343,28 @@ def get_json(url: str, **kwargs):
     except ValueError:
         raise StatusError(f"GET {response.url}: the answer is not valid JSON", url=response.url,
                           status=response.status) from None
+
+
+# --------------------------------------------------------------------------
+# Plain-words explanations
+
+
+def explain(error: RequestError, service: str, credential: str | None = None) -> str:
+    """A one-line explanation of ``error`` for a person: what happened and what to do.
+
+    ``service`` is a human name (``CrossRef``); ``credential`` the key name that
+    raises that service's limits, if it has one.
+    """
+    if isinstance(error, RateLimitError):
+        wait = f" (it asks to wait {error.retry_after:g} s)" if error.retry_after else ""
+        advice = "wait a few minutes and run again"
+        if credential:
+            advice += f", or set a key in a terminal with: bib-curator keys set {credential}"
+        return f"{service} refused the request: too many requests (HTTP 429){wait}; {advice}"
+    if isinstance(error, RequestTimeout):
+        return f"{service} did not answer in time; try again later or raise --timeout"
+    if isinstance(error, ConnectionFailed):
+        return f"cannot reach {service} ({error.reason or 'connection failed'}); check the network"
+    if error.status:
+        return f"{service} answered HTTP {error.status}"
+    return f"{service}: {error}"

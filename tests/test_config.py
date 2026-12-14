@@ -46,7 +46,7 @@ def test_full_file(tmp_path):
         {
             "manuscripts": [{"tex": "paper/main.tex", "bib": "paper/refs.bib"}],
             "key_pattern": "^[A-Z][a-z]+\\d{4}$",
-            "checks": ["links", "cite-order"],
+            "checks": ["verify-links", "cite-order"],
             "guard_ref": "origin/main",
             "sources": ["openalex", "arxiv"],
             "timeout": 7.5,
@@ -56,7 +56,7 @@ def test_full_file(tmp_path):
     root = tmp_path.resolve()
     assert loaded.manuscripts == (config.Manuscript(root / "paper/main.tex", root / "paper/refs.bib"),)
     assert loaded.key_pattern == "^[A-Z][a-z]+\\d{4}$"
-    assert loaded.checks == ("links", "cite-order")
+    assert loaded.checks == ("verify-links", "cite-order")
     assert loaded.guard_ref == "origin/main"
     assert loaded.sources == ("openalex", "arxiv")
     assert loaded.timeout == 7.5
@@ -102,6 +102,7 @@ def test_key_pattern_is_not_a_secret(tmp_path):
         ({"manuscripts": [{"tex": "a"}]}, "manuscripts\\[0\\]"),
         ({"manuscripts": [{"tex": "a", "bib": 3}]}, "manuscripts\\[0\\]"),
         ({"checks": "links"}, "checks"),
+        ({"checks": ["verify-links", "spelling"]}, "unknown check.*spelling"),
         ({"sources": [1]}, "sources"),
         ({"timeout": 0}, "timeout"),
         ({"timeout": True}, "timeout"),

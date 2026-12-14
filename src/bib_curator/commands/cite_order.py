@@ -43,9 +43,13 @@ def out_of_order(tex_text: str, years: dict[str, int]) -> list[tuple[int, list[t
 
 
 def run(args) -> int:
-    with open(args.tex_file, encoding="utf-8") as f:
+    return check(args.tex_file, args.bib_file)
+
+
+def check(tex_file, bib_file) -> int:
+    with open(tex_file, encoding="utf-8") as f:
         tex = f.read()
-    years = bib.years_by_key(args.bib_file)
+    years = bib.years_by_key(bib_file)
     bad = out_of_order(tex, years)
     for line, pairs in bad:
         print(f"line {line}: {pairs}")

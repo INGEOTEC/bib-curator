@@ -12,9 +12,18 @@ import argparse
 import sys
 
 from . import BibCuratorError, __version__
-from .commands import cite_order, keys, prune
+from .commands import (
+    cite_order,
+    guard,
+    key_names,
+    keys,
+    prune,
+    verify,
+    verify_links,
+    verify_metadata,
+)
 
-COMMANDS = (prune, cite_order, keys)
+COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, keys)
 
 
 def build_parser() -> argparse.ArgumentParser:
