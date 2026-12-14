@@ -183,6 +183,22 @@ def family_name(name: str) -> str:
     return family
 
 
+def bibtex_name(name: str) -> str:
+    """``Given Family`` (as arXiv writes names) as ``von Family, Jr, Given``."""
+    from bibtexparser.customization import splitname
+
+    if "," in name:
+        return name.strip()
+    try:
+        parts = splitname(name, strict_mode=False)
+    except Exception:  # noqa: BLE001
+        return name.strip()
+    family = " ".join(parts.get("von", []) + parts.get("last", []))
+    given = " ".join(parts.get("first", []))
+    jr = " ".join(parts.get("jr", []))
+    return ", ".join(p for p in (family, jr, given) if p)
+
+
 def family_names(entry: dict) -> list[str]:
     """Family names of the authors of an entry, in order (``others`` kept as is)."""
     return [family_name(name) for name in split_authors(entry.get("author"))]
@@ -216,3 +232,31 @@ def arxiv_id_of(entry: dict) -> str:
     if match:
         return match.group(1)
     return ""
+
+
+def format_entry(entry: dict) -> str:
+    """One entry in BibTeX, formatted like :func:`write_bibliography`."""
+    database = BibDatabase()
+    database.entries = [entry]
+    return dumps_bibliography(database)
+
+
+def append_entries(bib_path, blocks: list[tuple[str, dict]]) -> None:
+    """Append ``(comment, entry)`` blocks at the end of a ``.bib`` without
+    touching anything already in it. Each comment becomes a ``% `` line just
+    above its entry."""
+    try:
+        with open(bib_path, encoding="utf-8") as f:
+            existing = f.read()
+    except FileNotFoundError:
+        existing = ""
+    parts = []
+    if existing and not existing.endswith("\n"):
+        parts.append("\n")
+    for comment, entry in blocks:
+        if existing or parts:
+            parts.append("\n")
+        parts.append(f"% {comment}\n")
+        parts.append(format_entry(entry).strip("\n") + "\n")
+    with open(bib_path, "a", encoding="utf-8") as f:
+        f.write("".join(parts))

@@ -1,0 +1,155 @@
+{
+ "meta": {
+  "count": 895,
+  "db_response_time_ms": 41,
+  "page": 1,
+  "per_page": 3
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W4200468156",
+   "doi": "https://doi.org/10.1016/j.is.2021.101967",
+   "title": "Legal Information Retrieval systems: State-of-the-art and open issues",
+   "publication_year": 2021,
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5090709130",
+      "display_name": "Carlo Sansone"
+     }
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5080190737",
+      "display_name": "Giancarlo Sperlí"
+     }
+    }
+   ],
+   "primary_location": {
+    "source": {
+     "id": "https://openalex.org/S193006928",
+     "display_name": "Information Systems",
+     "type": "journal"
+    },
+    "landing_page_url": "https://doi.org/10.1016/j.is.2021.101967"
+   },
+   "cited_by_count": 165,
+   "abstract_inverted_index": null,
+   "type": "article",
+   "ids": {
+    "openalex": "https://openalex.org/W4200468156",
+    "doi": "https://doi.org/10.1016/j.is.2021.101967"
+   }
+  },
+  {
+   "id": "https://openalex.org/W3172798479",
+   "doi": "https://doi.org/10.4337/9781788972826.00016",
+   "title": "Legal information retrieval",
+   "publication_year": 2021,
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5040104735",
+      "display_name": "Ashraf Bah Rabiou"
+     }
+    }
+   ],
+   "primary_location": {
+    "source": {
+     "id": "https://openalex.org/S4306463223",
+     "display_name": "Edward Elgar Publishing eBooks",
+     "type": "ebook platform"
+    },
+    "landing_page_url": "https://doi.org/10.4337/9781788972826.00016"
+   },
+   "cited_by_count": 2,
+   "abstract_inverted_index": {
+    "Abstract": [
+     0
+    ],
+    "kept": [
+     1
+    ],
+    "short": [
+     2
+    ],
+    "for": [
+     3
+    ],
+    "the": [
+     4
+    ],
+    "fixture.": [
+     5
+    ]
+   },
+   "type": "book-chapter",
+   "ids": {
+    "openalex": "https://openalex.org/W3172798479",
+    "doi": "https://doi.org/10.4337/9781788972826.00016",
+    "mag": "3172798479"
+   }
+  },
+  {
+   "id": "https://openalex.org/W3211834411",
+   "doi": "https://doi.org/10.18653/v1/2021.nllp-1.13",
+   "title": "GerDaLIR: A German Dataset for Legal Information Retrieval",
+   "publication_year": 2021,
+   "authorships": [
+    {
+     "author_position": "first",
+     "author": {
+      "id": "https://openalex.org/A5038316439",
+      "display_name": "Marco Wrzalik"
+     }
+    },
+    {
+     "author_position": "last",
+     "author": {
+      "id": "https://openalex.org/A5012587775",
+      "display_name": "Dirk Krechel"
+     }
+    }
+   ],
+   "primary_location": {
+    "source": {
+     "id": "https://openalex.org/S7407087203",
+     "display_name": "Natural Legal Language Processing Workshop (NLLP)",
+     "type": "conference"
+    },
+    "landing_page_url": "https://doi.org/10.18653/v1/2021.nllp-1.13"
+   },
+   "cited_by_count": 39,
+   "abstract_inverted_index": {
+    "Abstract": [
+     0
+    ],
+    "kept": [
+     1
+    ],
+    "short": [
+     2
+    ],
+    "for": [
+     3
+    ],
+    "the": [
+     4
+    ],
+    "fixture.": [
+     5
+    ]
+   },
+   "type": "conference-paper",
+   "ids": {
+    "openalex": "https://openalex.org/W3211834411",
+    "doi": "https://doi.org/10.18653/v1/2021.nllp-1.13",
+    "mag": "3211834411"
+   }
+  }
+ ],
+ "group_by": []
+}

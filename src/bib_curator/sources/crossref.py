@@ -25,9 +25,15 @@ def _years(message: dict) -> list[int]:
 def parse(data: dict) -> Record:
     """A :class:`Record` from the JSON CrossRef answers for one work."""
     message = data.get("message", data)
-    authors = []
+    authors, names = [], []
     for author in message.get("author") or []:
-        authors.append(author.get("family") or author.get("name") or "")
+        family = author.get("family") or author.get("name") or ""
+        authors.append(family)
+        given = author.get("given") or ""
+        if author.get("family"):
+            names.append(f"{family}, {given}" if given else family)
+        elif family:
+            names.append("{" + family + "}")  # an organisation: keep it as one name
     venues = []
     for name in ("container-title", "short-container-title"):
         for title in message.get(name) or []:
@@ -42,6 +48,14 @@ def parse(data: dict) -> Record:
         years=_years(message),
         doi=message.get("DOI", ""),
         abstract=message.get("abstract") or "",
+        names=names,
+        kind=message.get("type") or "",
+        volume=str(message.get("volume") or ""),
+        number=str(message.get("issue") or ""),
+        pages=str(message.get("page") or ""),
+        publisher=message.get("publisher") or "",
+        url=message.get("URL") or "",
+        citations=message.get("is-referenced-by-count"),
     )
 
 

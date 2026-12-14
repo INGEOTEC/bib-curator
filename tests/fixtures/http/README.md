@@ -20,3 +20,12 @@ reaches the network).
 - Hand-written error shapes used in `test_abstracts.py`: an OpenAlex 429 whose
   body mentions the exhausted budget, an OpenAlex search with
   `meta.timed_out: true`, and Semantic Scholar 429s.
+- `openalex_find_legal_ir.json`: `GET https://api.openalex.org/works?search.title_and_abstract=legal information retrieval&filter=publication_year:2019-2024&per-page=3&select=...`,
+  recorded on 2026-12-14 without a key (`meta` reduced; authorships reduced to
+  names; abstract indexes replaced by a short placeholder).
+- `semanticscholar_429.json`: the body of the 429 Semantic Scholar answered to an
+  anonymous `paper/search` on 2026-12-14.
+- `arxiv_find_legal_ir.xml`: `GET https://export.arxiv.org/api/query?search_query=all:legal AND all:information AND all:retrieval&max_results=3&sortBy=relevance`,
+  recorded on 2026-12-14.
+- Semantic Scholar search results, OpenAlex budget/timed-out answers and the
+  responses in `test_add.py` are hand-written in the tests.

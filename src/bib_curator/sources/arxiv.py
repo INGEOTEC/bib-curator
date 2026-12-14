@@ -50,7 +50,8 @@ def parse(xml_text: str | bytes) -> list[Record]:
         journal_ref = _text(entry, "arxiv:journal_ref")
         if journal_ref:
             venues.append(journal_ref)
-        authors = [bib.family_name(_text(a, "atom:name")) for a in entry.findall("atom:author", _NS)]
+        full = [_text(a, "atom:name") for a in entry.findall("atom:author", _NS)]
+        authors = [bib.family_name(name) for name in full]
         records.append(
             Record(
                 source=NAME,
@@ -61,6 +62,9 @@ def parse(xml_text: str | bytes) -> list[Record]:
                 doi=_text(entry, "arxiv:doi"),
                 arxiv_id=match.group(1),
                 abstract=_text(entry, "atom:summary"),
+                names=[bib.bibtex_name(name) for name in full],
+                kind="arxiv",
+                url=f"https://arxiv.org/abs/{match.group(1)}",
             )
         )
     return records
@@ -103,3 +107,13 @@ def abstract_by_title(title: str, timeout: float = http.DEFAULT_TIMEOUT) -> str 
         if titles.normalize(record.title) == wanted and record.abstract:
             return record.abstract
     return None
+
+
+def search(text: str, limit: int = 20, timeout: float = http.DEFAULT_TIMEOUT) -> list[Record]:
+    """Relevance search over every field: each word of ``text`` must appear."""
+    terms = [w for w in titles.normalize(text).split() if w]
+    if not terms:
+        return []
+    query_text = " AND ".join(f"all:{w}" for w in terms)
+    return query({"search_query": query_text, "max_results": max(1, min(limit, 100)),
+                  "sortBy": "relevance"}, timeout)

@@ -19,6 +19,15 @@ class Record:
     doi: str = ""
     arxiv_id: str = ""
     abstract: str = ""  # as the source gives it (JATS, HTML, plain text)
+    # Used to build BibTeX entries (``add``) and candidates (``find``):
+    names: list[str] = field(default_factory=list)  # full names, "Family, Given"
+    kind: str = ""  # the source's type (journal-article, proceedings-article, ...)
+    volume: str = ""
+    number: str = ""
+    pages: str = ""
+    publisher: str = ""
+    url: str = ""
+    citations: int | None = None
 
     @property
     def venue(self) -> str:

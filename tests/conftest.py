@@ -80,6 +80,8 @@ class RouteOpener:
         for key in (f"{method} {url}", url, f"{method} {base}", base):
             if key in self.routes:
                 return self.routes[key]
+        if "*" in self.routes:  # a default answer for everything else
+            return self.routes["*"]
         raise AssertionError(f"unexpected request in test: {method} {url}")
 
     def __call__(self, request, timeout, follow_redirects):
