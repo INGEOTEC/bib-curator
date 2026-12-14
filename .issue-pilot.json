@@ -1,0 +1,11 @@
+{
+  "base_branch": "main",
+  "test_command": "python3 -m pytest -q || [ $? -eq 5 ]",
+  "model": "sonnet",
+  "effort": "high",
+  "copilot_model": "claude-sonnet-5.5",
+  "copilot_effort": "high",
+  "tracker": "github",
+  "landing": "pull_request",
+  "notes_marker": "\\COMMENT{"
+}
