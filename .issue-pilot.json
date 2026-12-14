@@ -1,6 +1,6 @@
 {
   "base_branch": "main",
-  "test_command": "uv run pytest -q",
+  "test_command": "uv run pytest -q && claude plugin validate .",
   "model": "sonnet",
   "effort": "high",
   "copilot_model": "claude-sonnet-5.5",

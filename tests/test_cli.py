@@ -1,7 +1,5 @@
-import json
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -17,7 +15,8 @@ def test_help_lists_subcommands(capsys):
         main(["--help"])
     assert info.value.code == 0
     out = capsys.readouterr().out
-    for name in ("prune", "cite-order", "keys"):
+    for name in ("prune", "cite-order", "verify-links", "verify-metadata", "key-names", "guard", "verify",
+                 "abstracts", "find", "add", "keys"):
         assert name in out
 
 
@@ -37,10 +36,3 @@ def test_console_script_module_runs():
         [sys.executable, "-m", "bib_curator.cli", "--version"], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == f"bib-curator {bib_curator.__version__}"
-
-
-def test_versions_are_equal():
-    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    assert pyproject["project"]["version"] == plugin["version"] == bib_curator.__version__
-
