@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "bib-curator",
+  "version": "0.0.1",
+  "description": "Curates the bibliography of a LaTeX manuscript: finds references by topic, verifies that each cited entry resolves and matches its source, adds abstracts, and keeps only what is cited.",
+  "author": {
+    "name": "INGEOTEC",
+    "url": "https://github.com/INGEOTEC"
+  },
+  "homepage": "https://github.com/INGEOTEC/bib-curator",
+  "repository": "https://github.com/INGEOTEC/bib-curator",
+  "license": "Apache-2.0",
+  "keywords": ["bibtex", "latex", "bibliography", "citations", "doi", "openalex", "crossref", "abstracts", "overleaf"]
+}
