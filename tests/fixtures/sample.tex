@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{natbib}
+\begin{document}
+Recent work \citep{Wong2015Learning, Smith2015Data} studies this.
+See also \citet[see][p.~3]{Patel2016Models} and \Citet*{Adams1999Early}.
+A sorted group \citep[e.g.][]{Adams1999Early, Smith2015Data, Patel2016Models}.
+An unsorted group \citep{Patel2016Models,
+  Adams1999Early}.
+Biblatex \parencite{Lee2020Deep} and \textcite{Kim2018Graphs}; \autocite[12]{Lee2020Deep}.
+A footnote\footcite{Garcia2021Survey} and a missing key \cite{Missing2000Ghost}.
+\nocite{NoYear}
+\citep{Kim2018Graphs, NoYear}
+\citep*{Garcia2021Survey,Lee2020Deep}
+\end{document}
