@@ -18,6 +18,7 @@ class Record:
     years: list[int] = field(default_factory=list)  # every year the source gives
     doi: str = ""
     arxiv_id: str = ""
+    abstract: str = ""  # as the source gives it (JATS, HTML, plain text)
 
     @property
     def venue(self) -> str:

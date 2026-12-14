@@ -11,7 +11,7 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from .. import bib, http
+from .. import bib, http, titles
 from . import Record
 
 NAME = "arXiv"
@@ -60,24 +60,46 @@ def parse(xml_text: str | bytes) -> list[Record]:
                 years=years,
                 doi=_text(entry, "arxiv:doi"),
                 arxiv_id=match.group(1),
+                abstract=_text(entry, "atom:summary"),
             )
         )
     return records
 
 
-def fetch(arxiv_id: str, timeout: float = http.DEFAULT_TIMEOUT) -> Record | None:
-    """The record of ``arxiv_id``, or ``None`` when arXiv does not know it."""
+def query(params: dict, timeout: float = http.DEFAULT_TIMEOUT) -> list[Record]:
+    """The records of one API query (``id_list=...`` or ``search_query=...``)."""
     _wait_turn()
-    url = API + "?" + urllib.parse.urlencode({"id_list": arxiv_id})
-    response = http.get(url, timeout=timeout)
+    url = API + "?" + urllib.parse.urlencode(params)
+    response = http.get(url, timeout=timeout, headers={"Accept": "application/atom+xml"})
     if response.status in (400, 404):
-        return None
+        return []
     if not response.ok:
         raise http.StatusError(f"GET {response.url}: HTTP {response.status}", url=response.url,
                                status=response.status)
     try:
-        records = parse(response.body)
+        return parse(response.body)
     except ET.ParseError:
         raise http.StatusError(f"GET {response.url}: unexpected answer", url=response.url,
                                status=response.status) from None
+
+
+def fetch(arxiv_id: str, timeout: float = http.DEFAULT_TIMEOUT) -> Record | None:
+    """The record of ``arxiv_id``, or ``None`` when arXiv does not know it."""
+    records = query({"id_list": arxiv_id}, timeout)
     return records[0] if records else None
+
+
+def abstract_by_id(arxiv_id: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | None:
+    record = fetch(arxiv_id, timeout)
+    return record.abstract if record else None
+
+
+def abstract_by_title(title: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | None:
+    """The abstract of the arXiv paper whose normalised title equals ``title``'s."""
+    wanted = titles.normalize(title)
+    if not wanted:
+        return None
+    for record in query({"search_query": f'ti:"{wanted}"', "max_results": 5}, timeout):
+        if titles.normalize(record.title) == wanted and record.abstract:
+            return record.abstract
+    return None

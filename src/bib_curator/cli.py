@@ -13,6 +13,7 @@ import sys
 
 from . import BibCuratorError, __version__
 from .commands import (
+    abstracts,
     cite_order,
     guard,
     key_names,
@@ -23,7 +24,7 @@ from .commands import (
     verify_metadata,
 )
 
-COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, keys)
+COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, abstracts, keys)
 
 
 def build_parser() -> argparse.ArgumentParser:

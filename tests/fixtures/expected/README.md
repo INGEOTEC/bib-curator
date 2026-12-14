@@ -18,3 +18,10 @@ Recorded with:
 `http/links_responses.json` (status code, `"refused"` for a refused
 connection, `"timeout"` for a timeout): its printed table and summary (exit
 code 1), and the requests it made, in order.
+
+`abstracts.bib` and `abstracts.out` come from the original `add_abstracts.py`
+(same commit) run as `add_abstracts.py abstracts.bib OUT` with
+`urllib.request.urlopen` replaced by a fake answering from
+`http/abstracts_routes.json` (anything not listed: 404), `time.sleep`
+disabled, no OpenAlex/Semantic Scholar/Elsevier key, and a dummy
+`SPRINGER_API_KEY`: the written `.bib` and the printed report (exit code 0).

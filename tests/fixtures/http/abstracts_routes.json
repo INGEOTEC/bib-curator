@@ -1,0 +1,15 @@
+{
+  "_comment": "Answers for the abstracts regression. Keys: URL unquoted, without api_key, with search.title= written as search= (the original script used search=). Values: a status code (empty body), {\"json\": ...}, {\"file\": name in this directory}, or {\"status\": n, \"json\": ...}. Anything else: 404.",
+  "https://api.openalex.org/works/doi:10.1000/oa": {"json": {"id": "https://openalex.org/W1", "title": "Inverted Indexes in Practice", "abstract_inverted_index": {"We": [0], "rebuild": [1], "abstracts": [2, 9], "from": [3], "inverted": [4], "indexes,": [5], "word": [6], "by": [7], "word;": [8], "100%": [10], "of": [11], "the": [12], "time": [13], "with_underscores.": [14]}}},
+  "https://api.openalex.org/works?search=Attention Is All You Need&per-page=5": {"file": "openalex_title_attention.json"},
+  "https://export.arxiv.org/api/query?id_list=1706.03762": {"file": "arxiv_1706.03762.xml"},
+  "https://api.crossref.org/works/10.1000/jats": {"json": {"status": "ok", "message": {"DOI": "10.1000/jats", "title": ["Publisher Deposited Abstracts"], "abstract": "<jats:title>Abstract</jats:title><jats:p>Publishers deposit abstracts in JATS &amp; we strip the tags, keeping the text of the paragraph intact.</jats:p>"}}},
+  "https://api.crossref.org/works/10.1000/s2": {"json": {"status": "ok", "message": {"DOI": "10.1000/s2", "title": ["Semantic Lookups"]}}},
+  "https://api.semanticscholar.org/graph/v1/paper/DOI:10.1000/s2?fields=abstract": {"json": {"paperId": "abc", "abstract": "Semantic Scholar has this abstract, about lookups by identifier and their pitfalls."}},
+  "https://api.semanticscholar.org/graph/v1/paper/DOI:10.1007/spr?fields=abstract": {"status": 429, "json": {"message": "Too Many Requests"}},
+  "https://api.springernature.com/meta/v2/json?q=doi:10.1007/spr": {"json": {"records": [{"doi": "10.1007/spr", "abstract": "Springer shares this abstract only through its metadata API, which needs a key."}]}},
+  "https://api.springernature.com/meta/v2/json?q=doi:10.1000/cite": {"json": {"records": []}},
+  "https://api.springernature.com/meta/v2/json?q=doi:10.1000/aff": {"json": {"records": []}},
+  "https://api.openalex.org/works/doi:10.1000/cite": {"json": {"id": "https://openalex.org/W2", "abstract_inverted_index": {"Smith": [0], "J.,": [1], "Doe": [2], "A.": [3], "Journal": [4], "Of": [5], "Legal": [6], "Studies": [7], "Vol.": [8], "3,": [9], "Pages": [10], "1-20.": [11]}}},
+  "https://api.openalex.org/works/doi:10.1000/aff": {"json": {"id": "https://openalex.org/W3", "abstract_inverted_index": {"1Institute": [0], "for": [1, 9], "Law,": [2], "Germany.": [3], "e-mail:": [4], "first.example;": [5], "second.example": [6], "Abstracts": [7], "matter": [8], "readers": [10], "who": [11], "skim": [12], "the": [13], "literature.": [14]}}}
+}

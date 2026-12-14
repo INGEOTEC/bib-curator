@@ -88,9 +88,11 @@ class StatusError(RequestError):
 class RateLimitError(StatusError):
     """HTTP 429: too many requests. ``retry_after`` is in seconds when known."""
 
-    def __init__(self, message: str, url: str = "", retry_after: float | None = None):
+    def __init__(self, message: str, url: str = "", retry_after: float | None = None, body: str = ""):
         super().__init__(message, url, 429)
         self.retry_after = retry_after
+        #: The start of the answer's body (redacted): some services say why.
+        self.body = body
 
 
 @dataclass
@@ -314,6 +316,7 @@ def request(
                 RateLimitError,
                 f"{method} {shown_url}: HTTP 429, too many requests (rate limit reached)",
                 retry_after=retry_after,
+                body=redact_text(response.text[:2000], secrets),
             )
         if response.status >= 500:
             last_error = fail(StatusError, f"{method} {shown_url}: HTTP {response.status}", status=response.status)

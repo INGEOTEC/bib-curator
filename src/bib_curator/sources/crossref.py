@@ -41,6 +41,7 @@ def parse(data: dict) -> Record:
         venues=venues,
         years=_years(message),
         doi=message.get("DOI", ""),
+        abstract=message.get("abstract") or "",
     )
 
 
@@ -58,3 +59,9 @@ def fetch(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> Record | None:
     except (ValueError, AttributeError, TypeError):
         raise http.StatusError(f"GET {response.url}: unexpected answer", url=response.url,
                                status=response.status) from None
+
+
+def abstract_by_doi(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | None:
+    """The abstract the publisher deposited at CrossRef (JATS), or ``None``."""
+    record = fetch(doi, timeout)
+    return (record.abstract or None) if record else None
