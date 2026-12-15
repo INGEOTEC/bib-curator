@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/LyEqnsRN3nCTWO0z1sze8wO4rgU</id>
+  <title>arXiv Query: search_query=all:legal AND all:information AND all:retrieval&amp;id_list=&amp;start=0&amp;max_results=3</title>
+  <updated>2026-12-14T22:36:46Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:legal+AND+(all:information+AND+all:retrieval)&amp;start=0&amp;max_results=3&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>3</opensearch:itemsPerPage>
+  <opensearch:totalResults>614</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.08228v1</id>
+    <title>Domain-specific information retrieval</title>
+    <updated>2026-11-05T16:12:53Z</updated>
+    <link href="https://arxiv.org/abs/2611.08228v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.08228v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Information Retrieval (IR) is much more than ad hoc web search: a large portion of the information seeking activities takes place in specific domains, often addressing work-related tasks. Examples are lawyers finding relevant prior cases for a legal case and academic researchers studying the background material for a paper. In Chapter 2 we outline the most common domain-specific tasks, datasets and applications. Domain-specific IR has a number of challenges that make set it apart from simple web search tasks: they often deal with long documents, long queries and long sessions with specific user needs. We discuss these in Chapter 3. We also address issues related to bias and fairness of models. In Chapter 4, we describe the models and methods developed for domain-specific tasks and data, addressing the specific challenges, including user aspects related to domain-specific IR tasks, dealing with queries, user models, and user interactions. We show that many of the methodological advances in domain-specific IR are transferable to other domains and even to open-domain web search. We conclude with the main takeaways and propose research directions for the near future.</summary>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-05T16:12:53Z</published>
+    <arxiv:comment>Published in Foundations and Trends in Information Retrieval</arxiv:comment>
+    <arxiv:primary_category term="cs.IR"/>
+    <arxiv:journal_ref>Foundations and Trends in Information Retrieval (2026) 20 (5): 381-495</arxiv:journal_ref>
+    <author>
+      <name>Suzan Verberne</name>
+    </author>
+    <author>
+      <name>Florina Piroi</name>
+    </author>
+    <author>
+      <name>Allan Hanbury</name>
+    </author>
+    <arxiv:doi>10.1108/FTINR-09-2025-0088</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1108/FTINR-09-2025-0088" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2104.08653v4</id>
+    <title>IITP@COLIEE 2019: Legal Information Retrieval using BM25 and BERT</title>
+    <updated>2021-06-24T14:40:18Z</updated>
+    <link href="https://arxiv.org/abs/2104.08653v4" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2104.08653v4" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Natural Language Processing (NLP) and Information Retrieval (IR) in the judicial domain is an essential task. With the advent of availability domain-specific data in electronic form and aid of different Artificial intelligence (AI) technologies, automated language processing becomes more comfortable, and hence it becomes feasible for researchers and developers to provide various automated tools to the legal community to reduce human burden. The Competition on Legal Information Extraction/Entailment (COLIEE-2019) run in association with the International Conference on Artificial Intelligence and Law (ICAIL)-2019 has come up with few challenging tasks. The shared defined four sub-tasks (i.e. Task1, Task2, Task3 and Task4), which will be able to provide few automated systems to the judicial system. The paper presents our working note on the experiments carried out as a part of our participation in all the sub-tasks defined in this shared task. We make use of different Information Retrieval(IR) and deep learning based approaches to tackle these problems. We obtain encouraging results in all these four sub-tasks.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-04-17T22:28:15Z</published>
+    <arxiv:comment>5 pages. IITP@ COLIEE 2019: legal information retrieval using BM25 and BERT. Proceedings of the 6th Competition on Legal Information Extraction/Entailment. COLIEE</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Baban Gain</name>
+    </author>
+    <author>
+      <name>Dibyanayan Bandyopadhyay</name>
+    </author>
+    <author>
+      <name>Tanik Saikh</name>
+    </author>
+    <author>
+      <name>Asif Ekbal</name>
+    </author>
+    <arxiv:doi>10.13140/RG.2.2.24136.44804</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.13140/RG.2.2.24136.44804" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.03756v2</id>
+    <title>LegalPincite: Multi-level Legal Information Retrieval Dataset</title>
+    <updated>2026-09-26T08:17:35Z</updated>
+    <link href="https://arxiv.org/abs/2608.03756v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.03756v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A common task in legal Information Retrieval (IR) is to find relevant legal sources from case-law collections. While legal practice often requires pinpoint citations (pincites) to specific case paragraphs, most existing public legal IR datasets lack paragraph-level citation annotations. Yet, publicly available datasets with such information contain data leakage in the query text and exclude paragraphs that are neither citing nor cited from the corpora, creating an unrealistic and oversimplified retrieval setting, potentially leading to inflated performance. To address these limitations, we contribute a large-scale legal IR dataset constructed from Court of Justice of the European Union (CJEU) judgments. The dataset contains: (i) masked case/paragraph queries, with removed citation information; (ii) a corpus that includes all paragraphs; and (iii) case- and paragraph-level ground truth citations, with partial human expert validation. Our dataset supports both the development and rigorous evaluation of legal IR methods, at multiple query-document levels (case-to-case, paragraph-to-case, and paragraph-to-paragraph retrieval). Link to dataset and code: https://huggingface.co/datasets/theresiavr/legalpincite</summary>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-04T14:46:19Z</published>
+    <arxiv:comment>Accepted for publication at the 8th Natural Legal Language Processing Workshop (NLLP 2026), co-located with EMNLP 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.IR"/>
+    <author>
+      <name>Theresia Veronika Rampisela</name>
+    </author>
+    <author>
+      <name>Henrik Palmer Olsen</name>
+    </author>
+    <author>
+      <name>Giovanni Colavizza</name>
+    </author>
+  </entry>
+</feed>

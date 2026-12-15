@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "bib-curator",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Curates the bibliography of a LaTeX manuscript: finds references by topic, verifies that each cited entry resolves and matches its source, adds abstracts, and keeps only what is cited.",
   "author": {
     "name": "INGEOTEC",

@@ -1,0 +1,15 @@
+ok  DoiAndUrl       302                doi:10.1038/nature14539
+ok  DoiEscaped      301                doi:10.1000/a_b
+MAL DoiMissing      404                doi:10.9999/does-not-exist
+ok  DoiOk           302                doi:10.1038/nature14539
+MAL NoIdent         sin-identificador  
+MAL NotInBib        no-en-bib          
+MAL UrlDown         error: [Errno 111] Connection refused  https://down.example.org/
+MAL UrlForbidden    403                https://example.org/forbidden
+ok  UrlHeadRefused  200                https://example.org/no-head
+ok  UrlOk           200                https://example.org/ok
+ok  UrlRateLimited  200                https://busy.example.org/
+MAL UrlServerError  500                https://example.org/broken
+MAL UrlTimeout      error: timed out   https://slow.example.org/
+
+13 entradas citadas: 6 resuelven, 1 sin identificador, 6 fallan o faltan

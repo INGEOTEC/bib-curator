@@ -1,0 +1,17 @@
+{
+  "HEAD https://doi.org/10.1038/nature14539": 302,
+  "HEAD https://doi.org/10.9999/does-not-exist": 404,
+  "HEAD https://doi.org/10.1000/a_b": 301,
+  "HEAD https://example.org/ok": 200,
+  "HEAD https://example.org/no-head": 405,
+  "GET https://example.org/no-head": 200,
+  "HEAD https://example.org/forbidden": 403,
+  "GET https://example.org/forbidden": 403,
+  "HEAD https://example.org/broken": 500,
+  "HEAD https://down.example.org/": "refused",
+  "GET https://down.example.org/": "refused",
+  "HEAD https://slow.example.org/": "timeout",
+  "GET https://slow.example.org/": "timeout",
+  "HEAD https://busy.example.org/": 429,
+  "GET https://busy.example.org/": 200
+}

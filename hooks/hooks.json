@@ -1,0 +1,16 @@
+{
+  "description": "Under GitHub Copilot CLI, tells the model the plugin's directory for /bib-curator: commands (Copilot does not expand ${CLAUDE_PLUGIN_ROOT} in command files); prints nothing under Claude Code or for any other prompt",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin_root.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+[
+ "HEAD https://doi.org/10.1038/nature14539",
+ "HEAD https://doi.org/10.1000/a_b",
+ "HEAD https://doi.org/10.9999/does-not-exist",
+ "HEAD https://doi.org/10.1038/nature14539",
+ "HEAD https://down.example.org/",
+ "GET https://down.example.org/",
+ "HEAD https://example.org/forbidden",
+ "GET https://example.org/forbidden",
+ "HEAD https://example.org/no-head",
+ "GET https://example.org/no-head",
+ "HEAD https://example.org/ok",
+ "HEAD https://busy.example.org/",
+ "GET https://busy.example.org/",
+ "HEAD https://example.org/broken",
+ "HEAD https://slow.example.org/",
+ "GET https://slow.example.org/"
+]
