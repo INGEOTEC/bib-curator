@@ -77,6 +77,23 @@ def fetch(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> Record | None:
                                status=response.status) from None
 
 
+DOI_RA = "https://doi.org/doiRA/"
+
+
+def registration_agency(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | None:
+    """The agency that registered ``doi`` (``Crossref``, ``DataCite``, ``OP``, ...).
+
+    ``None`` when the DOI does not exist. Asked only after CrossRef answered
+    404, so a DataCite (Zenodo) or EU Publications Office DOI is not reported
+    as unknown. (Review fix-1, found on a real project after the fact.)
+    """
+    url = DOI_RA + urllib.parse.quote(doi, safe="/:;()")
+    data = http.get_json(url, timeout=timeout, headers={"Accept": "application/json"})
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return data[0].get("RA") or None
+    return None
+
+
 def abstract_by_doi(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | None:
     """The abstract the publisher deposited at CrossRef (JATS), or ``None``."""
     record = fetch(doi, timeout)

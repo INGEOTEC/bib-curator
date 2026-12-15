@@ -113,9 +113,24 @@ def test_correct_file_exits_0(tmp_path, fixtures, recorded, web, capsys):
 def test_unknown_doi_is_a_finding(tmp_path, web, capsys):
     (tmp_path / "a.tex").write_text(r"\citep{A}")
     (tmp_path / "a.bib").write_text("@article{A, title = {X}, doi = {10.9999/nope}}\n")
-    web({"https://api.crossref.org/works/10.9999/nope": 404})
+    web({"https://api.crossref.org/works/10.9999/nope": 404,
+         "https://doi.org/doiRA/10.9999/nope": b'[{"DOI": "10.9999/nope", "status": "DOI does not exist"}]'})
     assert main(["verify-metadata", str(tmp_path / "a.tex"), str(tmp_path / "a.bib")]) == 1
     assert "identifier" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("agency", ["DataCite", "OP"])
+def test_doi_of_another_agency_is_skipped(tmp_path, web, capsys, agency):
+    # Review fix-1, found on a real project: Zenodo (DataCite) and EU
+    # Publications Office (OP) DOIs resolve but CrossRef answers 404.
+    (tmp_path / "a.tex").write_text(r"\citep{A}")
+    (tmp_path / "a.bib").write_text("@misc{A, title = {X}, doi = {10.5281/zenodo.1}}\n")
+    web({"https://api.crossref.org/works/10.5281/zenodo.1": 404,
+         "https://doi.org/doiRA/10.5281/zenodo.1": f'[{{"DOI": "10.5281/zenodo.1", "RA": "{agency}"}}]'.encode()})
+    assert main(["verify-metadata", str(tmp_path / "a.tex"), str(tmp_path / "a.bib")]) == 0
+    out = capsys.readouterr().out
+    assert f"skipped  A  (DOI registered with {agency}, not CrossRef)" in out
+    assert "0 finding(s)" in out
 
 
 @pytest.mark.parametrize(

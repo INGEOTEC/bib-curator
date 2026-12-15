@@ -128,7 +128,19 @@ def check(tex, bib_path, timeout: float) -> int:
             errors.append((key, http.explain(error, service)))
             continue
         if record is None:
-            findings.append(Finding(key, "identifier", ident, "not found", service))
+            # A DOI CrossRef does not know may be registered elsewhere
+            # (DataCite for Zenodo, OP for the EU): skipped, not a finding.
+            # Review fix-1, found on a real project after the fact.
+            agency = None
+            if service == crossref.NAME:
+                try:
+                    agency = crossref.registration_agency(ident, timeout=timeout)
+                except http.RequestError:
+                    agency = None
+            if agency and agency.lower() != "crossref":
+                skipped.append((key, f"DOI registered with {agency}, not CrossRef"))
+            else:
+                findings.append(Finding(key, "identifier", ident, "not found", service))
             continue
         checked += 1
         findings.extend(compare(entry, record))
