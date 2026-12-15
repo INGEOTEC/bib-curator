@@ -11,6 +11,7 @@ check and exits with 1 if any check failed.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from .. import BibCuratorError
@@ -49,6 +50,18 @@ def run_check(name: str, manuscript, config, args) -> int:
     raise ValueError(name)
 
 
+def _shown(path) -> str:
+    """``path`` relative to the working directory when it is below it.
+
+    The configuration resolves manuscripts to absolute paths, which made the
+    section headers unreadable on a real project (review fix-1).
+    """
+    if not path:
+        return ""
+    rel = os.path.relpath(path)
+    return str(path) if rel.startswith("..") else rel
+
+
 def run(args) -> int:
     config = _common.load(args)
     checks = list(args.only or config.checks or KNOWN_CHECKS)
@@ -56,7 +69,7 @@ def run(args) -> int:
     failed = []
     for manuscript in _common.manuscripts(args, config):
         for name in checks:
-            print(f"== {name}: {manuscript.tex or ''} {manuscript.bib} ==".replace("  ", " "))
+            print(f"== {name}: {_shown(manuscript.tex)} {_shown(manuscript.bib)} ==".replace("  ", " "))
             sys.stdout.flush()
             try:
                 code = run_check(name, manuscript, config, args)
@@ -64,7 +77,7 @@ def run(args) -> int:
                 print(f"error: {exc}")
                 code = 1
             if code:
-                failed.append(f"{name} ({manuscript.bib})")
+                failed.append(f"{name} ({_shown(manuscript.bib)})")
             print()
     if failed:
         print(f"FAILED: {', '.join(failed)}")

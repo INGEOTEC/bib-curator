@@ -68,6 +68,9 @@ def test_any_failure_exits_1(project, monkeypatch, capsys):
     assert main(["verify"]) == 1
     out = capsys.readouterr().out
     assert "FAILED: key-names" in out
+    # Review fix-1: paths are shown relative to the working directory.
+    assert "== key-names: main.tex refs.bib ==" in out
+    assert "FAILED: key-names (refs.bib)" in out
     assert "BAD lecun" in out
 
 
