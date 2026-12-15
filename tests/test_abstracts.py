@@ -83,9 +83,22 @@ def test_matches_original(fixtures, tmp_path, install, monkeypatch, capsys):
     out_bib = tmp_path / "out.bib"
     assert main(["abstracts", str(fixtures / "abstracts.bib"), str(out_bib)]) == 0
     captured = capsys.readouterr()
-    assert out_bib.read_text(encoding="utf-8") == (fixtures / "expected" / "abstracts.bib").read_text(
-        encoding="utf-8"
-    )
+    # Same entries with the same text as the original. Entries that got an
+    # abstract are written exactly as the original writes them; the others
+    # keep their original formatting (the original re-wrote the whole file;
+    # review fix-1 keeps untouched entries and comments byte for byte).
+    ours_text = out_bib.read_text(encoding="utf-8")
+    theirs_text = (fixtures / "expected" / "abstracts.bib").read_text(encoding="utf-8")
+    ours = bib.loads_bibliography(ours_text).entries
+    theirs = bib.loads_bibliography(theirs_text).entries
+    assert ours == theirs
+    source = bib.load_bibliography(fixtures / "abstracts.bib").entries_dict
+    ours_spans, theirs_spans = bib.entry_spans(ours_text), bib.entry_spans(theirs_text)
+    filled = [e["ID"] for e in theirs if e.get("abstract") and not source[e["ID"]].get("abstract")]
+    assert filled
+    for key in filled:
+        (a, b), (c, d) = ours_spans[key][0], theirs_spans[key][0]
+        assert ours_text[a:b] == theirs_text[c:d]
     expected = translate((fixtures / "expected" / "abstracts.out").read_text(encoding="utf-8"))
     report = captured.out.split("\nNotes:")[0]
     # Labels are padded to 17 columns; "(título)" and "(title)" differ in length.
@@ -314,3 +327,42 @@ def test_source_order_helper():
     assert cmd.source_order(None, None) == cmd.PREFER["openalex"]
     assert cmd.source_order("arxiv", ["core"]) == cmd.PREFER["arxiv"]
     assert cmd.source_order(None, ["Semantic-Scholar", "core", "core"]) == ("semanticscholar", "core")
+
+
+def test_comments_and_untouched_entries_stay_byte_for_byte(tmp_path, install, capsys):
+    # Review fix-1, found on a real project: the whole file used to be
+    # re-written through bibtexparser, which moved every % comment (such as
+    # the blocks add appends) to the top as @comment{...} and trimmed values.
+    text = (
+        "% Header comment of the project.\n"
+        "@article{Kept,\n"
+        "    title={Hand Formatted},   author = {Kept, Kim},\n"
+        "    abstract = {Already here. }, year = 2000\n"
+        "}\n"
+        "\n"
+        "% Added for #12; verified against CrossRef on 2026-12-14\n"
+        "@article{Filled,\n  author = {Doe, Jane},\n  doi = {10.1/filled},\n  title = {Filled Here},\n"
+        "  year = {2001}\n}\n"
+        "\n% Trailing comment.\n"
+    )
+    target = tmp_path / "refs.bib"
+    target.write_text(text, encoding="utf-8")
+    words = "We study how comments survive when only one entry of a file is rewritten.".split()
+    inverted = {w: [i] for i, w in enumerate(words)}
+    install({"https://api.openalex.org/works/doi:10.1/filled": {"json": {"abstract_inverted_index": inverted}}})
+    assert main(["abstracts", str(target)]) == 0
+    after = target.read_text(encoding="utf-8")
+    expected = text.replace(
+        "@article{Filled,\n  author",
+        "@article{Filled,\n  abstract = {We study how comments survive when only one entry of a file is rewritten.},\n  author",
+    )
+    assert after == expected
+
+
+def test_nothing_new_leaves_the_file_untouched(tmp_path, install, capsys):
+    text = "% c\n@article{Kept,   title={T}, abstract={A. }}\n"
+    target = tmp_path / "refs.bib"
+    target.write_text(text, encoding="utf-8")
+    install({})
+    assert main(["abstracts", str(target)]) == 0
+    assert target.read_text(encoding="utf-8") == text

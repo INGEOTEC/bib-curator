@@ -125,3 +125,21 @@ def test_setcitestyle_is_not_a_citation():
         "Text \\citep{Smith2015DataLaw} and \\citeauthor{Doe2020AB}.\n"
     )
     assert bib.cited_keys_in_text(source) == ["Smith2015DataLaw", "Doe2020AB"]
+
+
+def test_entry_spans_and_splice():
+    # Review fix-1: only changed entries are re-written by abstracts.
+    text = (
+        "@comment{x}\n% note\n@article{A, title = {T {nested} }}\n"
+        "@misc(B, title = {Q})\n@string{s = {v}}\n"
+    )
+    spans = bib.entry_spans(text)
+    assert set(spans) == {"A", "B"}
+    (a, b), = spans["A"]
+    assert text[a:b] == "@article{A, title = {T {nested} }}"
+    (c, d), = spans["B"]
+    assert text[c:d] == "@misc(B, title = {Q})"
+    new = bib.splice_entries(text, [{"ID": "B", "ENTRYTYPE": "misc", "title": "Q", "note": "N"}])
+    assert new.startswith("@comment{x}\n% note\n@article{A, title = {T {nested} }}\n@misc{B,\n")
+    assert new.endswith("}\n@string{s = {v}}\n")
+    assert bib.splice_entries(text + "@misc{B, title={R}}\n", [{"ID": "B", "ENTRYTYPE": "misc"}]) is None

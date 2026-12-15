@@ -107,6 +107,75 @@ def write_bibliography(bib_database: BibDatabase, output_path) -> None:
         f.write(text)
 
 
+_ENTRY_START_RE = re.compile(r"^[ \t]*@[ \t]*([A-Za-z]+)[ \t]*([{(])[ \t\r\n]*([^,\s]*)", re.MULTILINE)
+
+
+def entry_spans(text: str) -> dict[str, list[tuple[int, int]]]:
+    """``{key: [(start, end), ...]}``: where each entry is written in ``text``.
+
+    ``start`` is the ``@`` and ``end`` is just past the closing brace (or
+    parenthesis). ``@comment``, ``@string`` and ``@preamble`` are skipped.
+    """
+    spans: dict[str, list[tuple[int, int]]] = {}
+    for match in _ENTRY_START_RE.finditer(text):
+        if match.group(1).lower() in ("comment", "string", "preamble"):
+            continue
+        at = text.index("@", match.start())
+        closing = "}" if match.group(2) == "{" else ")"
+        depth = 0  # braces, counted as BibTeX does (a backslash does not escape them)
+        for i in range(match.end(2), len(text)):
+            ch = text[i]
+            if ch == "{":
+                depth += 1
+            elif ch == "}" and depth > 0:
+                depth -= 1
+            elif ch == closing and depth == 0:
+                spans.setdefault(match.group(3), []).append((at, i + 1))
+                break
+    return spans
+
+
+def splice_entries(text: str, entries: list[dict]) -> str | None:
+    """``text`` with only ``entries`` re-written (see :func:`format_entry`).
+
+    Everything else, comments, other entries and their spacing, stays byte
+    for byte. Returns ``None`` when an entry cannot be found exactly once.
+    (Review fix-1: rewriting the whole file through bibtexparser moved every
+    ``%`` comment, including the blocks ``add`` writes, to the top of the
+    file as ``@comment{...}``; found on a real project after the fact.)
+    """
+    spans = entry_spans(text)
+    edits = []
+    for entry in entries:
+        where = spans.get(entry["ID"], [])
+        if len(where) != 1:
+            return None
+        edits.append((*where[0], format_entry(entry).strip()))
+    for start, end, new in sorted(edits, reverse=True):
+        text = text[:start] + new + text[end:]
+    return text
+
+
+def update_bibliography(bib_path, entries: list[dict], output_path=None) -> None:
+    """Write ``bib_path`` (or ``output_path``) with only ``entries`` changed.
+
+    Falls back to :func:`write_bibliography` of the whole database when an
+    entry cannot be located in the text (e.g. a duplicate key).
+    """
+    with open(bib_path, encoding="utf-8") as f:
+        text = f.read()
+    spliced = splice_entries(text, entries)
+    if spliced is None:
+        database = load_bibliography(bib_path)
+        by_key = {e["ID"]: e for e in entries}
+        database.entries = [by_key.get(e["ID"], e) for e in database.entries]
+        write_bibliography(database, output_path or bib_path)
+        return
+    if spliced != text or (output_path and str(output_path) != str(bib_path)):
+        with open(output_path or bib_path, "w", encoding="utf-8") as f:
+            f.write(spliced)
+
+
 def filter_bibliography(bib_path, cited_keys):
     """Keep only the cited entries of a ``.bib``.
 

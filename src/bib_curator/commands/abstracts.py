@@ -28,7 +28,8 @@ text is cleaned (JATS/HTML tags, whitespace, prepended affiliations), text
 that is a reference rather than an abstract (half or more of its words
 capitalised) is dropped, and LaTeX's special characters are escaped. The
 ``.bib`` is written in its original order (over itself unless an output file
-is given). Prints the source of each abstract and, at the end, what got in
+is given), and only the entries that got an abstract are re-written: comments
+(such as the blocks ``add`` appends) and every other entry stay as they were. Prints the source of each abstract and, at the end, what got in
 the way: rate limits, an exhausted OpenAlex budget, cut searches, and which
 key would help.
 """
@@ -243,7 +244,7 @@ def run(args) -> int:
     bib_database = bib.load_bibliography(args.bib_file)
     report = Report()
     found = kept = 0
-    missing = []
+    missing, changed = [], []
     for entry in bib_database.entries:
         if args.only and entry["ID"] not in args.only:
             kept += 1
@@ -255,6 +256,7 @@ def run(args) -> int:
         text, source = find_abstract(entry, order, timeout, report)
         if text:
             entry["abstract"] = abstract_text.latex_escape(text)
+            changed.append(entry)
             found += 1
             print(f"{source:<17} {entry['ID']}")
         else:
@@ -262,7 +264,9 @@ def run(args) -> int:
             print(f"{'no-abstract':<17} {entry['ID']}")
         sys.stdout.flush()
 
-    bib.write_bibliography(bib_database, args.output_bib or args.bib_file)
+    # Only the entries that got an abstract are re-written; comments and the
+    # other entries stay byte for byte (review fix-1, found after the fact).
+    bib.update_bibliography(args.bib_file, changed, args.output_bib)
     print(
         f"\nEntries: {len(bib_database.entries)}; new abstracts: {found}; "
         f"already present: {kept}; without abstract: {len(missing)}"
