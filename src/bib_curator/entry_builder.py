@@ -59,8 +59,8 @@ def entry_from_record(record: Record) -> dict:
     entry: dict = {"ENTRYTYPE": entry_type, "ID": ""}
     if record.names:
         entry["author"] = " and ".join(record.names)
-    if record.title:
-        entry["title"] = _plain(record.title)
+    if record.full_title:
+        entry["title"] = _plain(record.full_title)
     if record.year:
         entry["year"] = str(record.year)
 

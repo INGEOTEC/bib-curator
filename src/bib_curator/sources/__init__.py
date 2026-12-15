@@ -13,6 +13,9 @@ from dataclasses import dataclass, field
 class Record:
     source: str  # "CrossRef", "arXiv", ...
     title: str = ""
+    # CrossRef keeps a subtitle apart ("When does pretraining help?" +
+    # "assessing self-supervised ..."); see full_title. Review fix-1.
+    subtitle: str = ""
     authors: list[str] = field(default_factory=list)  # family names, in order
     venues: list[str] = field(default_factory=list)  # container titles (full and short)
     years: list[int] = field(default_factory=list)  # every year the source gives
@@ -28,6 +31,17 @@ class Record:
     publisher: str = ""
     url: str = ""
     citations: int | None = None
+
+    @property
+    def full_title(self) -> str:
+        """The title with its subtitle, ``Title: Subtitle``, as it is cited."""
+        if not self.subtitle:
+            return self.title
+        sep = " " if self.title.rstrip().endswith((":", "?", "!", ".")) else ": "
+        sub = self.subtitle
+        if self.title.rstrip().endswith(":"):
+            sub = sub[:1].upper() + sub[1:]
+        return self.title.rstrip() + sep + sub
 
     @property
     def venue(self) -> str:

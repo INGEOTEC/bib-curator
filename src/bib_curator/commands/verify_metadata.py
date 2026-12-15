@@ -71,8 +71,12 @@ def compare(entry: dict, record: Record) -> list[Finding]:
     key, src = entry["ID"], record.source
     found = []
 
-    if not titles.same_title(entry.get("title"), record.title):
-        found.append(Finding(key, "title", entry.get("title", ""), record.title, src))
+    # CrossRef keeps subtitles apart: either the title alone or title plus
+    # subtitle may be what the entry cites (review fix-1, found on a real
+    # project after the fact).
+    if not (titles.same_title(entry.get("title"), record.title)
+            or (record.subtitle and titles.same_title(entry.get("title"), record.full_title))):
+        found.append(Finding(key, "title", entry.get("title", ""), record.full_title, src))
 
     ours = bib.family_names(entry)
     compared = ours
@@ -131,8 +135,8 @@ def check(tex, bib_path, timeout: float) -> int:
 
     for f in findings:
         print(f"MISMATCH {f.key}  {f.field}")
-        print(f"    ours:    {f.ours}")
-        print(f"    {f.source + ':':<8} {f.theirs}")
+        print(f"    ours:    {' '.join(f.ours.split())}")
+        print(f"    {f.source + ':':<8} {' '.join(f.theirs.split())}")
     for key, why in errors:
         print(f"ERROR    {key}  {why}")
     for key, why in skipped:

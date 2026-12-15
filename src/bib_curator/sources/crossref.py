@@ -40,9 +40,11 @@ def parse(data: dict) -> Record:
             if title and title not in venues:
                 venues.append(title)
     titles = message.get("title") or []
+    subtitles = message.get("subtitle") or []
     return Record(
         source=NAME,
         title=titles[0] if titles else "",
+        subtitle=subtitles[0] if subtitles else "",
         authors=authors,
         venues=venues,
         years=_years(message),

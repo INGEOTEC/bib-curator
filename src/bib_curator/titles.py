@@ -39,9 +39,20 @@ def strip_latex(text: str) -> str:
     return text.replace("{", "").replace("}", "")
 
 
+# Letters and punctuation NFKD does not reduce to ASCII. Without this,
+# "Großberger" became "Groberger" and CrossRef's U+2010 hyphen or an em dash
+# glued two words together (review fix-1, found on a real project).
+_TRANSLITERATE = str.maketrans({
+    "ß": "ss", "ẞ": "SS", "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ø": "o", "Ø": "O",
+    "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th",
+    "ı": "i", "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2212": "-",
+    "\u2013": " ", "\u2014": " ", "\u2015": " ", "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"',
+})
+
+
 def to_ascii(text: str) -> str:
     """``text`` with accents removed (``García`` -> ``Garcia``); non-ASCII dropped."""
-    decomposed = unicodedata.normalize("NFKD", text)
+    decomposed = unicodedata.normalize("NFKD", text.translate(_TRANSLITERATE))
     return decomposed.encode("ascii", "ignore").decode("ascii")
 
 

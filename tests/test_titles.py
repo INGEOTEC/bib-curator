@@ -43,3 +43,12 @@ def test_words_keeps_case():
     assert titles.words(r"LegisSearch: Retrieval {M}odels for Garc{\'\i}a") == [
         "LegisSearch", "Retrieval", "Models", "for", "Garcia",
     ]
+
+
+def test_unicode_punctuation_and_letters():
+    # Review fix-1, found on a real project: U+2010 hyphens, em dashes and ß.
+    assert titles.same_title("Hallucination‐Free AI", "{Hallucination-Free} AI")
+    assert titles.same_title("codes—part I", "codes---part I")
+    assert titles.same_title("Großberger", r"Gro{\ss}berger")
+    assert titles.key_words("codes—part") == ["codes", "part"]
+    assert titles.key_words("LEGAL‐BERT and t-SNE, version 1.0") == ["LEGALBERT", "and", "tSNE", "version", "10"]

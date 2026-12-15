@@ -95,3 +95,13 @@ def test_organisation_author():
     entry = entry_from_record(record)
     assert entry["author"] == "{World Health Organization}"
     assert assign_key(entry, []) == "WorldHealthOrganization2020Report"
+
+
+def test_title_includes_the_crossref_subtitle():
+    # Review fix-1: CrossRef keeps subtitles apart; the added entry cites both.
+    record = Record(source="CrossRef", title="The Pleadings Game",
+                    subtitle="An exercise in computational dialectics", years=[1994],
+                    names=["Gordon, Thomas F."], authors=["Gordon"], kind="journal-article")
+    entry = entry_from_record(record)
+    assert entry["title"] == "The Pleadings Game: An exercise in computational dialectics"
+    assert compare({**entry, "ID": "K"}, record) == []

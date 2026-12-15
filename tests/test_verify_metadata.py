@@ -163,3 +163,55 @@ def test_arxiv_doi_goes_to_arxiv(tmp_path, fixtures, web, capsys):
     opener = web({ARXIV: (fixtures / "http" / "arxiv_1706.03762.xml").read_bytes()})
     assert main(["verify-metadata", str(tmp_path / "a.tex"), str(tmp_path / "a.bib")]) == 0
     assert "id_list=1706.03762" in opener.requests[0][1]
+
+
+# Review fix-1: false findings seen on a real multi-manuscript project, after
+# the fact. Distilled, hand-written CrossRef messages.
+def _crossref(**message):
+    base = {"DOI": "10.1/x", "type": "journal-article", "issued": {"date-parts": [[1994]]}}
+    return crossref.parse({"message": {**base, **message}})
+
+
+@pytest.mark.parametrize(
+    "ours",
+    [
+        "{The Pleadings Game - An exercise in computational dialectics}",
+        "{The Pleadings Game: An Exercise in Computational Dialectics}",
+        "{The Pleadings Game}",
+    ],
+)
+def test_crossref_subtitle_is_part_of_the_title(ours):
+    record = _crossref(title=["The Pleadings Game"], subtitle=["An exercise in computational dialectics"],
+                       author=[{"family": "Gordon", "given": "Thomas F."}])
+    entry = {"ID": "Gordon1994PleadingsDialectics", "title": ours, "author": "Gordon, Thomas F.",
+             "year": "1994"}
+    assert compare(entry, record) == []
+    assert record.full_title == "The Pleadings Game: An exercise in computational dialectics"
+
+
+def test_question_mark_title_with_subtitle():
+    record = _crossref(title=["When does pretraining help?"], subtitle=["assessing self-supervised learning"])
+    entry = {"ID": "K", "title": "{When does pretraining help?: Assessing self-supervised learning}"}
+    assert compare(entry, record) == []
+    assert record.full_title == "When does pretraining help? assessing self-supervised learning"
+
+
+def test_unicode_hyphen_dash_and_sharp_s_match_latex():
+    record = _crossref(
+        title=["Hallucination‐Free? Assessing the Reliability of Leading\n  <scp>AI</scp>\n  Tools"],
+        author=[{"family": "Großberger", "given": "Lukas"}],
+    )
+    entry = {"ID": "K", "title": "{Hallucination-Free? Assessing the Reliability of Leading AI Tools}",
+             "author": r"Gro{\ss}berger, Lukas", "year": "1994"}
+    assert compare(entry, record) == []
+    dash = _crossref(title=["Legal codes—part I: analysis"])
+    assert compare({"ID": "K", "title": "{Legal codes---part I: analysis}"}, dash) == []
+
+
+def test_findings_are_printed_on_one_line(tmp_path, web, capsys):
+    (tmp_path / "a.tex").write_text(r"\citep{A}")
+    (tmp_path / "a.bib").write_text("@article{A, title = {Other}, doi = {10.1/x}}\n")
+    web({"https://api.crossref.org/works/10.1/x":
+         b'{"message": {"DOI": "10.1/x", "title": ["Leading\\n   <scp>AI</scp>\\n   Tools"]}}'})
+    assert main(["verify-metadata", str(tmp_path / "a.tex"), str(tmp_path / "a.bib")]) == 1
+    assert "    CrossRef: Leading <scp>AI</scp> Tools\n" in capsys.readouterr().out
