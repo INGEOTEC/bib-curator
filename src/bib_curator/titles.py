@@ -67,3 +67,22 @@ def words(text: str | None) -> list[str]:
         return []
     cleaned = to_ascii(strip_latex(html.unescape(_TAG_RE.sub(" ", str(text)))))
     return re.findall(r"[A-Za-z0-9]+", cleaned)
+
+
+# A word with inner hyphens, dots or apostrophes kept together: LEGAL-BERT,
+# t-SNE, 1.0, Hallucination-Free, O'Neil.
+_COMPOUND_RE = re.compile(r"[A-Za-z0-9]+(?:[-.'][A-Za-z0-9]+)*")
+
+
+def key_words(text: str | None) -> list[str]:
+    """Like :func:`words`, but a hyphenated or dotted word is one word, joined.
+
+    ``"LEGAL-BERT: ... Version 1.0"`` gives ``["LEGALBERT", ..., "10"]``,
+    not ``["LEGAL", "BERT", ..., "1", "0"]``. Used to build citation keys.
+    (Added by a review of the run on a real project, review fix-1: keys built
+    from ``words`` cut such words in half.)
+    """
+    if not text:
+        return []
+    cleaned = to_ascii(strip_latex(html.unescape(_TAG_RE.sub(" ", str(text)))))
+    return [re.sub(r"[-.']", "", w) for w in _COMPOUND_RE.findall(cleaned)]

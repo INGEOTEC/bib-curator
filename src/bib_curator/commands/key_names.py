@@ -50,9 +50,11 @@ def expected_key(entry: dict) -> str:
     family = families[0] if families else ""
     last = "".join(_camel(w) for w in titles.words(family))
     year = bib.year_of(entry)
-    significant = [w for w in titles.words(entry.get("title")) if w.lower() not in STOP_WORDS]
+    # key_words keeps hyphenated/dotted words whole (LEGAL-BERT -> LEGALBERT,
+    # 1.0 -> 10); review fix-1, found on a real project after the fact.
+    significant = [w for w in titles.key_words(entry.get("title")) if w.lower() not in STOP_WORDS]
     if not significant:
-        significant = titles.words(entry.get("title"))
+        significant = titles.key_words(entry.get("title"))
     picked = significant[:1] + (significant[-1:] if len(significant) > 1 else [])
     return last + (str(year) if year else "") + "".join(_camel(w) for w in picked)
 

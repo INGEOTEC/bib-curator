@@ -18,7 +18,18 @@ from bib_curator.commands.key_names import expected_key, follows_default
          "Garcia2021SurveyField"),
         ({"author": "van der Berg, Jan", "year": "2010", "title": "On graphs"}, "VanDerBerg2010Graphs"),
         ({"author": "{World Health Organization}", "year": "2020", "title": "The {COVID}-19 report"},
-         "WorldHealthOrganization2020COVIDReport"),
+         "WorldHealthOrganization2020COVID19Report"),
+        # Review fix-1 (found on a real project): hyphenated and dotted words
+        # are one word of the key, not cut at the hyphen or the dot.
+        ({"author": "Chalkidis, Ilias", "year": "2020",
+          "title": "{LEGAL-BERT}: The Muppets straight out of Law School"}, "Chalkidis2020LEGALBERTSchool"),
+        ({"author": "Magesh, Varun", "year": "2025",
+          "title": "Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools"},
+         "Magesh2025HallucinationFreeTools"),
+        ({"author": "van der Maaten, Laurens", "year": "2008", "title": "Visualizing Data using t-SNE"},
+         "VanDerMaaten2008VisualizingTSNE"),
+        ({"author": "{OASIS TC}", "year": "2023", "title": "{LegalDocumentML (LegalDocML) Version 1.0}"},
+         "OASISTC2023LegalDocumentML10"),
     ],
 )
 def test_expected_key(entry, key):

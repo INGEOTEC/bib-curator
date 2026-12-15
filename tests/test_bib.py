@@ -114,3 +114,14 @@ def test_only_bib_module_parses_bibtex():
         if p.name != "bib.py" and "bibtexparser" in p.read_text(encoding="utf-8")
     ]
     assert offenders == []
+
+
+def test_setcitestyle_is_not_a_citation():
+    # Review fix-1, found on a real manuscript: natbib's style options were
+    # read as cited keys ("authoryear", "round", "aysep={").
+    source = (
+        "\\setcitestyle{authoryear,round,aysep={},yysep={,},citesep={;}}\n"
+        "\\citestyle{plainnat}\n"
+        "Text \\citep{Smith2015DataLaw} and \\citeauthor{Doe2020AB}.\n"
+    )
+    assert bib.cited_keys_in_text(source) == ["Smith2015DataLaw", "Doe2020AB"]

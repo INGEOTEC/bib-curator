@@ -20,8 +20,14 @@ from bibtexparser.bwriter import BibTexWriter
 # Any natbib/biblatex citation command: \cite, \citep, \Citet*, \parencite,
 # \textcite, \autocite, \footcite, \nocite, ... with optional arguments such
 # as \citep[see][p. 3]{key}.
+#
+# natbib's \setcitestyle{authoryear,round,...} and \citestyle{...} also match
+# the pattern but take style options, not keys; they are excluded (a review
+# fix found on a real manuscript after the fact, review fix-1: the original
+# script read "authoryear", "round", ... as cited keys).
 CITE_COMMAND_RE = re.compile(
-    r"\\[A-Za-z]*[Cc]ite[A-Za-z]*\*?"  # \cite, \citep, \Citet*, \parencite, ...
+    r"\\(?!(?:set)?citestyle\b)"  # not \setcitestyle / \citestyle
+    r"[A-Za-z]*[Cc]ite[A-Za-z]*\*?"  # \cite, \citep, \Citet*, \parencite, ...
     r"(?:\[[^\]\[]*\])*"  # optional arguments [pre][post]
     r"\{([^}]*)\}"
 )
