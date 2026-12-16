@@ -1,0 +1,73 @@
+---
+title: "Pandoc & Quarto"
+---
+
+## Pandoc and Quarto documents {#pandoc-and-quarto-documents}
+
+Wherever a command takes the document (`verify-links`, `verify-metadata`,
+`cite-order`, `prune`), a file ending in `.qmd`, `.md`, `.markdown` or `.Rmd`
+(any case) is read with Pandoc's citation syntax; any other extension is LaTeX,
+as before. It finds `[@key]`, groups such as `[@a; @b]`, prefixes and locators
+(`[see @key, p. 3]`), author suppression (`[-@key]`), narrative citations
+(`@key says`, `(@key)`) and `@{key}`; a trailing `.`, `,` or `;` is not part of
+the key. The keys of `nocite` in the YAML front matter count as cited, and
+`nocite: @*` means every entry of the `.bib`. It does **not** count as
+citations:
+
+- Quarto cross-references, whose prefix is `sec`, `fig`, `tbl`, `eq`, `lst`,
+  `thm`, `lem`, `cor`, `prp`, `cnj`, `def`, `exm`, `exr`, `sol`, `rem` or `alg`
+  (`@sec-intro`, `@fig-plot`);
+- code: fenced blocks (including `{python}` and `{r}` chunks) and inline code;
+- math (`$...$`, `$$...$$`), HTML comments and e-mail addresses.
+
+`cite-order` checks each bracketed group of two or more keys like a
+`\citep{a,b}`; narrative citations are not groups. This is static text
+analysis: nothing is rendered and no chunk is run. (A document whose
+bibliography is *plain text* is a different case: see
+[Reviewing a manuscript](review.qmd).)
+
+## Quarto projects {#quarto-projects}
+
+A Quarto book or website is one manuscript: `_quarto.yml` (or `_quarto.yaml`)
+plays the part of the `.tex`, and the commands read every document the project
+renders.
+
+```json
+{
+  "manuscripts": [{"tex": "_quarto.yml", "bib": "references.bib"}]
+}
+```
+
+```
+bib-curator cite-order _quarto.yml references.bib   # file:line: [...] for each group out of order
+bib-curator prune _quarto.yml references.bib out.bib # what the whole book cites
+bib-curator verify-links _quarto.yml references.bib  # each cited key once, however many chapters cite it
+```
+
+- **What `config detect` proposes.** With a `_quarto.yml` at the project root,
+  one pair `{"tex": "_quarto.yml", "bib": ...}` for each `.bib` of its top-level
+  `bibliography:` (a string or a list), plus one pair for each document of the
+  project whose own front matter declares a `bibliography:` (it replaces the
+  project's for that document). Without a project, each `.qmd`/`.md`/`.Rmd` that
+  declares one. `/bib-curator:init` recommends the project pair, not one pair per
+  chapter, so every link is checked once.
+- **Which documents.** A book's chapters and appendices (items can be paths,
+  `href`/`file` objects or parts `{part: ..., chapters: [...]}`). For a website
+  or any other project, `project.render` (globs and `!` exclusions included) or,
+  without it, every `.qmd`/`.md`/`.Rmd` except those under a directory or named
+  with a leading `_` or `.`, and the output directory (`output-dir`, `_book` or
+  `_site` by default).
+- **Which keys.** The union of what the documents *that use that `.bib`* cite, in
+  the order of the documents and of first appearance, with their `nocite`
+  (`nocite: @*` keeps the whole `.bib` in `prune`). A chapter with its own
+  `bibliography:` does not count for the project's `.bib`, but it does for its
+  own. A document that declares no bibliography anywhere counts for any `.bib`.
+- **What is not a citation.** The same as for any Pandoc document: Quarto
+  cross-references (`@sec-...`, `@fig-...`, `@tbl-...`, `@eq-...`), code, math,
+  comments and e-mail addresses.
+- **What is ignored.** The `_quarto-<profile>.yml` profiles (the main
+  `_quarto.yml` is used), rendering output (`_book/`, `_site/`, `_freeze/`) and
+  notebooks (`.ipynb`: listed under `skipped`, never read). Nothing is rendered
+  and no chunk is run.
+- **Errors.** `config check` (and so every plugin command) reports an invalid
+  `_quarto.yml` with its YAML error, and a listed document that does not exist.

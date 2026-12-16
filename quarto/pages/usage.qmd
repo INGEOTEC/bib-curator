@@ -1,0 +1,78 @@
+---
+title: "Usage"
+---
+
+bib-curator has two layers. The **commands** of the plugin are prompts that run
+the **command-line tool** underneath, and each of them is a subcommand of it.
+This page writes the commands as `/bib-curator:<name>`, which is how Claude Code
+and Copilot CLI spell them; **in opencode they are `/bib-curator/<name>`**, with a
+`/` (`/bib-curator/verify`, `/bib-curator/find`, ...).
+
+Until a project is configured, every command except `init` and `review` says so
+and points at `/bib-curator:init` (see [Configuration](configuration.qmd)). The
+bare `bib-curator` command (a terminal, CI, an issue-pilot `test_command`) does
+not need a configuration: it takes the `.tex` and `.bib` as arguments.
+
+## The commands {#commands}
+
+### `/bib-curator:init` {#init}
+
+Configures the project: it looks at it, proposes which `.tex` goes with which
+`.bib`, asks you which manuscripts and checks to use, the git reference the
+`guard` check compares with, and whether `.bib-curator.json` is versioned or kept
+out of git, and writes the file. It never commits or pushes it. See
+[Configuration](configuration.qmd).
+
+### `/bib-curator:verify` {#verify}
+
+Runs the checks enabled in `.bib-curator.json` on every manuscript: links,
+metadata, citation order and guard. It only reports; exit 1 if any check fails.
+
+### `/bib-curator:find` {#find}
+
+Searches references by topic on OpenAlex, falling back to Semantic Scholar;
+`--arxiv` adds preprints. It marks the candidates already in the `.bib`.
+
+### `/bib-curator:add` {#add}
+
+Adds entries from DOIs or arXiv identifiers, with the reason, appended at the end
+of the `.bib` after verifying them.
+
+### `/bib-curator:abstracts` {#abstracts}
+
+Fills the missing abstracts of a `.bib` from OpenAlex, arXiv, CrossRef, Semantic
+Scholar, CORE, Springer Nature and Elsevier.
+
+### `/bib-curator:prune` {#prune}
+
+Writes a `.bib` with only the entries the manuscript cites, in the order of the
+`.bib` or of appearance.
+
+### `/bib-curator:review` {#review}
+
+Reviews a document whose bibliography is plain text, finds each reference,
+verifies it and reports which cannot be found. It needs no configuration. See
+[Reviewing a manuscript](review.qmd).
+
+## The subcommands {#subcommands}
+
+| Subcommand | What it does |
+| --- | --- |
+| `find QUERY... [--arxiv] [--from-year Y] [--to-year Y] [--type T] [--limit N] [--bib B]` | Topic search on OpenAlex (`search.title_and_abstract`), falling back to Semantic Scholar when OpenAlex fails, times out or is out of budget; `--arxiv` adds preprints. Marks candidates already in the `.bib`. |
+| `add ID... --reason R [--bib B] [--dry-run]` | Adds entries from DOIs or arXiv ids only: builds each from CrossRef or arXiv, keys it, refuses duplicates, verifies metadata and link, fills the abstract, and appends it at the end of the `.bib` under `% Added for <reason>; verified against <CrossRef\|arXiv> on <date>`. |
+| `verify [tex bib] [--only CHECK...] [--ref REF]` | Runs the enabled checks on every manuscript; exit 1 if any fails. |
+| `verify-links [tex bib]` | Every cited entry has a `doi` (checked at doi.org, without following the redirect) or `url` that resolves. |
+| `verify-metadata [tex bib]` | Title, authors in order, venue and year of cited entries match CrossRef or arXiv. |
+| `cite-order tex bib` | The keys of each `\citep`/`\citet` (in a `.qmd`/`.md`, of each `[@a; @b]`) are in chronological order. |
+| `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
+| `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |
+| `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries (with `nocite: @*` in a `.qmd`/`.md`, all of them). |
+| `references DOCUMENT [--json]` | Offline. Finds the `References` section of a markdown or text document and splits it into entries (inferring the numbers a PDF conversion lost, joining entries it split), with each one's DOI, arXiv id, URL, year, family names, title and venue. Needs no configuration. |
+| `review DOCUMENT [--out BIB] [--overwrite] [--no-abstracts] [--json] [--timeout S]` | Finds every reference of a plain-text bibliography, checks its link and compares what the document says with the source, writes a `.bib` and reports (see [Reviewing a manuscript](review.qmd)). Needs no configuration. |
+| `config ACTION` | Detects, writes and checks `.bib-curator.json` (see [Configuration](configuration.qmd#bib-curator-config)). |
+| `keys set\|list\|unset\|path` | Manages your API keys (see [API keys](api-keys.qmd)). |
+
+Every check only reports; nothing is fixed behind your back.
+
+Documents with `@key` citations and Quarto books and websites are read by the
+same commands: see [Pandoc & Quarto](pandoc-quarto.qmd).

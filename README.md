@@ -7,6 +7,8 @@
 
 # bib-curator
 
+**Documentation: <https://ingeotec.github.io/bib-curator/>**
+
 A plugin that curates the bibliography of a LaTeX manuscript through the whole
 life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
 (`.qmd`, `.md`, `.markdown`, `.Rmd`, with `@key` citations against a `.bib`):

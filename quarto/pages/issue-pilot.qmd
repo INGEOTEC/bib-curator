@@ -1,0 +1,13 @@
+---
+title: "Use from issue-pilot"
+---
+
+A manuscript repository can make [issue-pilot](https://ingeotec.github.io/issue-pilot/)
+check its bibliography on every issue, with a `test_command` in its
+`.issue-pilot.json`:
+
+```json
+{"test_command": "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator verify"}
+```
+
+with the manuscripts listed in its `.bib-curator.json`.
