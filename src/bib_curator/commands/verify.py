@@ -1,8 +1,8 @@
 """``verify``: run the enabled checks on every manuscript of the project.
 
 The checks come from ``checks`` in ``.bib-curator.json`` (default: all of
-``verify-links``, ``verify-metadata``, ``key-names``, ``cite-order`` and
-``guard``, in that order); ``--only`` narrows them for one run. The
+``verify-links``, ``verify-metadata``, ``cite-order`` and ``guard``, in that
+order); ``--only`` narrows them for one run. The
 manuscripts are those of ``manuscripts`` in the configuration, or the
 ``.tex`` and ``.bib`` given on the command line. Prints one section per
 check and exits with 1 if any check failed.
@@ -16,7 +16,7 @@ import sys
 
 from .. import BibCuratorError
 from ..config import KNOWN_CHECKS
-from . import _common, cite_order, guard, key_names, verify_links, verify_metadata
+from . import _common, cite_order, guard, verify_links, verify_metadata
 
 HELP = "run every enabled check (see 'checks' in .bib-curator.json)"
 
@@ -41,8 +41,6 @@ def run_check(name: str, manuscript, config, args) -> int:
         return verify_links.check(manuscript.tex, manuscript.bib, timeout)
     if name == "verify-metadata":
         return verify_metadata.check(manuscript.tex, manuscript.bib, timeout)
-    if name == "key-names":
-        return key_names.check(manuscript.bib, config.key_pattern)
     if name == "cite-order":
         return cite_order.check(manuscript.tex, manuscript.bib)
     if name == "guard":

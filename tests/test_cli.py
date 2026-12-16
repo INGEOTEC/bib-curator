@@ -15,9 +15,17 @@ def test_help_lists_subcommands(capsys):
         main(["--help"])
     assert info.value.code == 0
     out = capsys.readouterr().out
-    for name in ("prune", "cite-order", "verify-links", "verify-metadata", "key-names", "guard", "verify",
+    for name in ("prune", "cite-order", "verify-links", "verify-metadata", "guard", "verify",
                  "abstracts", "find", "add", "keys", "references"):
         assert name in out
+    assert "key-names" not in out
+
+
+def test_key_names_is_an_unknown_subcommand(capsys):
+    with pytest.raises(SystemExit) as info:
+        main(["key-names", "x.bib"])
+    assert info.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
 
 
 def test_no_subcommand_prints_help(capsys):
@@ -47,7 +55,7 @@ def test_config_is_listed(capsys):
 NOT_CONFIGURED = "bib-curator is not configured for this project: run /bib-curator:init in your agent"
 
 
-@pytest.mark.parametrize("argv", [["verify"], ["verify-links"], ["verify-metadata"], ["key-names"], ["guard"],
+@pytest.mark.parametrize("argv", [["verify"], ["verify-links"], ["verify-metadata"], ["guard"],
                                   ["add", "10.1000/x", "--reason", "#1"]])
 def test_no_configuration_and_no_files(tmp_path, monkeypatch, capsys, argv):
     monkeypatch.chdir(tmp_path)
@@ -61,6 +69,5 @@ def test_explicit_files_work_without_configuration(tmp_path, monkeypatch, capsys
     (tmp_path / "t.tex").write_text("\\documentclass{article}\n\\cite{Smith2020Deep}\n")
     (tmp_path / "r.bib").write_text("@article{Smith2020Deep,\n  title={Deep},\n  author={Smith, A.},\n  year={2020}\n}\n")
     monkeypatch.chdir(tmp_path)
-    assert main(["key-names", "r.bib"]) == 0
-    assert NOT_CONFIGURED not in capsys.readouterr().err
     assert main(["cite-order", "t.tex", "r.bib"]) in (0, 1)
+    assert NOT_CONFIGURED not in capsys.readouterr().err

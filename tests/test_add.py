@@ -70,8 +70,8 @@ def test_added_entry_passes_checks(routes, refs, web, capsys, tmp_path):
     capsys.readouterr()
     assert main(["verify-metadata", str(tex), str(refs)]) == 0
     assert main(["verify-links", str(tex), str(refs)]) == 0
-    assert main(["key-names", str(refs)]) == 1  # the pre-existing 'Odd' key...
-    assert "BAD LeCun" not in capsys.readouterr().out  # ...but not the added one
+    keys = [e["ID"] for e in bib.load_bibliography(refs).entries]
+    assert "LeCun2015DeepLearning" in keys
 
 
 def test_add_arxiv(routes, refs, web, capsys):

@@ -26,12 +26,12 @@ def test_creates_the_file_in_fields_order(tmp_path):
 
 def test_merge_keeps_what_was_not_given_byte_for_byte(tmp_path):
     path = tmp_path / ".bib-curator.json"
-    original = {"timeout": 7, "key_pattern": "^[A-Z]", "sources": ["openalex", "arxiv"]}
+    original = {"timeout": 7, "guard_ref": "origin/main", "sources": ["openalex", "arxiv"]}
     path.write_text(text_of(original), encoding="utf-8")
     report = write_values(path, {"manuscripts": [PAIR], "checks": ["cite-order"]})
     assert report[0].startswith("added manuscripts") and report[1] == 'added checks: ["cite-order"]'
     data = json.loads(path.read_text())
-    assert list(data) == ["timeout", "key_pattern", "sources", "manuscripts", "checks"]  # existing order, new at end
+    assert list(data) == ["timeout", "guard_ref", "sources", "manuscripts", "checks"]  # existing order, new at end
     assert path.read_text().startswith(text_of(original)[:-3])  # the original lines are untouched
     assert path.read_text().endswith("\n") and '\n  "timeout": 7,\n' in path.read_text()
 
@@ -47,8 +47,8 @@ def test_changed_and_unchanged(tmp_path):
 def test_null_removes_a_field(tmp_path):
     path = tmp_path / ".bib-curator.json"
     write_values(path, {"timeout": 5, "guard_ref": "origin/main"})
-    report = write_values(path, {"guard_ref": None, "key_pattern": None})
-    assert report == ["unchanged key_pattern", "removed guard_ref"]
+    report = write_values(path, {"guard_ref": None, "sources": None})
+    assert report == ["removed guard_ref", "unchanged sources"]
     assert json.loads(path.read_text()) == {"timeout": 5}
 
 
@@ -61,8 +61,8 @@ def test_nothing_changed_does_not_rewrite(tmp_path):
 
 def test_non_ascii_is_kept(tmp_path):
     path = tmp_path / ".bib-curator.json"
-    write_values(path, {"key_pattern": "^é"})
-    assert "^é" in path.read_text(encoding="utf-8")
+    write_values(path, {"guard_ref": "origin/é"})
+    assert "origin/é" in path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
@@ -113,6 +113,59 @@ def test_failure_while_replacing_leaves_no_temporary_file(tmp_path, monkeypatch)
         write_values(path, {"timeout": 6})
     assert json.loads(path.read_text()) == {"timeout": 5}
     assert [p.name for p in tmp_path.iterdir()] == [".bib-curator.json"]
+
+
+def test_obsolete_entries_are_removed_and_reported(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    original = {"manuscripts": [PAIR], "key_pattern": "^[A-Z]", "checks": ["key-names", "cite-order"],
+                "timeout": 7}
+    path.write_text(text_of(original), encoding="utf-8")
+    report = write_values(path, {"guard_ref": "origin/main"})
+    assert report[0] == "removed key_pattern (obsolete)"
+    assert report[1].startswith("changed checks:") and '"key-names"' in report[1]
+    assert report[2:] == ['added guard_ref: "origin/main"']
+    assert json.loads(path.read_text()) == {"manuscripts": [PAIR], "checks": ["cite-order"], "timeout": 7,
+                                            "guard_ref": "origin/main"}
+    assert load_config(path).obsolete == ()
+
+
+def test_obsolete_entries_are_removed_even_when_nothing_else_changes(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    path.write_text(text_of({"checks": ["key-names"], "key_pattern": "x", "timeout": 7}), encoding="utf-8")
+    report = write_values(path, {"timeout": 7})
+    assert report[0] == "removed key_pattern (obsolete)"
+    assert report[1].startswith("removed checks:") and report[2] == "unchanged timeout"
+    assert json.loads(path.read_text()) == {"timeout": 7}
+
+
+def test_obsolete_values_are_not_written(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    write_values(path, {"key_pattern": "x", "checks": ["key-names", "guard"], "timeout": 3})
+    assert json.loads(path.read_text()) == {"checks": ["guard"], "timeout": 3}
+
+
+def test_current_hides_the_obsolete_entries(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".bib-curator.json").write_text(
+        text_of({"manuscripts": [PAIR], "key_pattern": "x", "checks": ["key-names", "guard"]}))
+    monkeypatch.chdir(tmp_path)
+    assert main(["config", "current"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"manuscripts": [PAIR], "checks": ["guard"]}
+    assert "obsolete" in captured.err
+    (tmp_path / ".bib-curator.json").write_text(text_of({"checks": ["key-names"], "key_pattern": "x"}))
+    assert main(["config", "current"]) == 0
+    assert json.loads(capsys.readouterr().out) == {}
+
+
+def test_show_has_no_key_pattern_and_warns(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".bib-curator.json").write_text(text_of({"manuscripts": [PAIR], "key_pattern": "x"}))
+    monkeypatch.chdir(tmp_path)
+    assert main(["config", "show"]) == 0
+    captured = capsys.readouterr()
+    shown = json.loads(captured.out)
+    assert "key_pattern" not in shown
+    assert shown["checks"] == ["verify-links", "verify-metadata", "cite-order", "guard"]
+    assert captured.err.count("warning:") == 1
 
 
 def test_cli_write(tmp_path, monkeypatch, capsys):

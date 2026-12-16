@@ -1,5 +1,5 @@
 ---
-description: Run bib-curator's checks (links, metadata, key names, citation order, guard) on the manuscripts of .bib-curator.json
+description: Run bib-curator's checks (links, metadata, citation order, guard) on the manuscripts of .bib-curator.json
 argument-hint: "[tex bib] [--only CHECK...] [--ref REF] [--timeout S]"
 allowed-tools: Bash, Read
 ---
@@ -31,7 +31,7 @@ uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator verify $ARGUMENTS
 
 Without arguments it checks every manuscript listed in `.bib-curator.json`
 (`manuscripts`), running the checks enabled there (`checks`; by default
-`verify-links`, `verify-metadata`, `key-names`, `cite-order` and `guard`). If it
+`verify-links`, `verify-metadata`, `cite-order` and `guard`). If it
 says the project is not configured, tell the user to run `/bib-curator:init`
 and stop.
 

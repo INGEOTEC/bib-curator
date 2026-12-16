@@ -3,9 +3,8 @@ import json
 import pytest
 
 from bib_curator import bib
-from bib_curator.commands.key_names import follows_default, expected_key
 from bib_curator.commands.verify_metadata import compare
-from bib_curator.entry_builder import assign_key, entry_from_record
+from bib_curator.entry_builder import assign_key, entry_from_record, expected_key
 from bib_curator.sources import Record, arxiv, crossref
 
 
@@ -72,12 +71,42 @@ def test_title_keeps_spelling_and_drops_tags():
     assert entry_from_record(record)["title"] == "The LegisSearch Corpus: BERT for Law"
 
 
+@pytest.mark.parametrize(
+    "entry, key",
+    [
+        ({"author": "Colombo, Ana and Pérez, Luis", "year": "2025",
+          "title": "LegisSearch: Retrieval and Ranking Models"}, "Colombo2025LegisSearchModels"),
+        ({"author": "LeCun, Yann and others", "year": "2015", "title": "Deep learning"}, "LeCun2015DeepLearning"),
+        ({"author": "Ashish Vaswani", "year": "2017", "title": "Attention Is All You Need"},
+         "Vaswani2017AttentionNeed"),
+        ({"author": r"Garc{\'\i}a, Luis", "year": "2021", "title": "A survey of the field"},
+         "Garcia2021SurveyField"),
+        ({"author": "van der Berg, Jan", "year": "2010", "title": "On graphs"}, "VanDerBerg2010Graphs"),
+        ({"author": "{World Health Organization}", "year": "2020", "title": "The {COVID}-19 report"},
+         "WorldHealthOrganization2020COVID19Report"),
+        # Review fix-1 (found on a real project): hyphenated and dotted words
+        # are one word of the key, not cut at the hyphen or the dot.
+        ({"author": "Chalkidis, Ilias", "year": "2020",
+          "title": "{LEGAL-BERT}: The Muppets straight out of Law School"}, "Chalkidis2020LEGALBERTSchool"),
+        ({"author": "Magesh, Varun", "year": "2025",
+          "title": "Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools"},
+         "Magesh2025HallucinationFreeTools"),
+        ({"author": "van der Maaten, Laurens", "year": "2008", "title": "Visualizing Data using t-SNE"},
+         "VanDerMaaten2008VisualizingTSNE"),
+        ({"author": "{OASIS TC}", "year": "2023", "title": "{LegalDocumentML (LegalDocML) Version 1.0}"},
+         "OASISTC2023LegalDocumentML10"),
+    ],
+)
+def test_expected_key(entry, key):
+    assert expected_key(entry) == key
+
+
 def test_key_follows_rule(nature, attention):
     for record in (nature, attention):
         entry = entry_from_record(record)
         key = assign_key(entry, [])
         assert entry["ID"] == key
-        assert follows_default(key, expected_key(entry))
+        assert key == expected_key(entry)
     assert assign_key(entry_from_record(nature), []) == "LeCun2015DeepLearning"
     assert assign_key(entry_from_record(attention), []) == "Vaswani2017AttentionNeed"
 
@@ -86,7 +115,7 @@ def test_key_collisions_get_suffixes(nature):
     entry = entry_from_record(nature)
     assert assign_key(entry, ["LeCun2015DeepLearning"]) == "LeCun2015DeepLearninga"
     assert assign_key(entry, ["lecun2015deeplearning", "LeCun2015DeepLearninga"]) == "LeCun2015DeepLearningb"
-    assert follows_default("LeCun2015DeepLearningb", expected_key(entry))
+    assert expected_key(entry) == "LeCun2015DeepLearning"
 
 
 def test_organisation_author():

@@ -78,7 +78,7 @@ def test_init_command():
     assert body.index(call + "detect") < body.index(call + "write") < body.index(call + "check")
     for topic in ("`AskUserQuestion`", "`question`", "`ask_user`", "Manuscripts", "Checks", "`guard_ref`",
                   "Versioned or kept out of git", "one representative `.tex` per `.bib`", "`cite-order`",
-                  "`key_pattern`, `sources` or `timeout`", "You never write `.bib-curator.json` yourself",
+                  "`sources` or `timeout`", "You never write `.bib-curator.json` yourself",
                   "never commits or pushes"):
         assert topic in body, topic
     assert "TMPDIR" in body and "mktemp" in body and "outside the project" in body
@@ -119,8 +119,8 @@ def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.3.0"
-    assert bib_curator.__version__ == "0.3.0"
+    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.4.0"
+    assert bib_curator.__version__ == "0.4.0"
 
 
 def test_package_json():

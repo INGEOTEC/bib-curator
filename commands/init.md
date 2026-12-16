@@ -14,7 +14,7 @@ is written to `.bib-curator.json` and every command uses it.
 `echo >`, no editor): only `bib-curator config write` does, because it merges
 your answers over what the file already has, validates the result and writes it
 atomically. A file rewritten by hand keeps only what the session remembered, and
-the settings init does not ask about (`key_pattern`, `sources`, `timeout`) would
+the settings init does not ask about (`sources`, `timeout`) would
 be lost.
 
 Run every command below from the project's directory.
@@ -89,8 +89,8 @@ marked as current).
    `verify-links` and `verify-metadata` (they look at the `.bib` and the keys cited),
    but `cite-order` and the set of cited keys depend on each `.tex`, so every
    document that matters should be listed for those.
-2. **Checks**: which of `verify-links`, `verify-metadata`, `key-names`,
-   `cite-order` and `guard` `verify` runs. All five recommended.
+2. **Checks**: which of `verify-links`, `verify-metadata`,
+   `cite-order` and `guard` `verify` runs. All four recommended.
 3. **`guard_ref`**: the git reference the `guard` check compares the `.bib`
    against (entries must not disappear relative to it). The detected one is
    recommended; when `detect` printed `null` there is none to propose, offer
@@ -102,7 +102,7 @@ marked as current).
    - *kept out of git* (`.git/info/exclude`: only this clone knows) leaves no
      trace, but has to be recreated in every clone.
 
-Do not ask about `key_pattern`, `sources` or `timeout`: they keep their defaults,
+Do not ask about `sources` or `timeout`: they keep their defaults,
 or whatever the file already has, unless the user brings them up.
 
 ## 4. Write it

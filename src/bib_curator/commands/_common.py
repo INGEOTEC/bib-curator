@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import UsageError
-from ..config import Config, Manuscript, load_config
+from ..config import Config, Manuscript, load_config, warn_obsolete
 
 
 NOT_CONFIGURED = (
@@ -31,7 +31,9 @@ def add_timeout(parser) -> None:
 
 
 def load(args) -> Config:
-    return load_config()
+    config = load_config()
+    warn_obsolete(config)
+    return config
 
 
 def manuscripts(args, config: Config, tex: bool = True) -> list[Manuscript]:
