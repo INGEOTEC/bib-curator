@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="quarto/logo/bib-curator-logo-negative.svg">
+    <img src="quarto/logo/bib-curator-logo.svg" alt="bib-curator" width="360">
+  </picture>
+</p>
+
 # bib-curator
 
 A plugin that curates the bibliography of a LaTeX manuscript through the whole
