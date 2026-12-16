@@ -12,7 +12,10 @@ life of a reference:
   entry was deleted or renamed;
 - **enrich** entries with their abstracts (OpenAlex, arXiv, CrossRef,
   Semantic Scholar, CORE, Springer Nature, Elsevier);
-- **prune** the `.bib` to the entries actually cited.
+- **prune** the `.bib` to the entries actually cited;
+- **review** a document whose bibliography is plain text (a submission
+  converted from PDF, say): find every reference, verify it, and report the ones
+  that cannot be found.
 
 Everything is a Python command-line tool, `bib-curator`, with tests; the
 plugin's commands on each host are thin prompts around it. It runs in
@@ -34,9 +37,12 @@ and as an issue-pilot `test_command`.
    `.bib-curator.json` is versioned or kept out of git, and writes the file. It
    never commits or pushes it.
 3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
-   `/bib-curator:abstracts`, `/bib-curator:prune`.
+   `/bib-curator:abstracts`, `/bib-curator:prune`. To review a document with a
+   plain-text bibliography, `/bib-curator:review DOCUMENT` (it needs no
+   configuration).
 
-Until a project is configured, every one of those commands says so and points
+Until a project is configured, every one of those commands (all but `init` and
+`review`) says so and points
 at `/bib-curator:init`. The bare `bib-curator` command (a terminal, CI, an
 issue-pilot `test_command`) does not need a configuration: it takes the `.tex`
 and `.bib` as arguments.
@@ -64,7 +70,7 @@ terminal you typed in.
 ```
 
 The commands are `/bib-curator:find`, `/bib-curator:add`, `/bib-curator:verify`,
-`/bib-curator:abstracts` and `/bib-curator:prune`. The skill `bib-entry` holds
+`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`. The skill `bib-entry` holds
 the rules for changing a `.bib`.
 
 ### GitHub Copilot CLI
@@ -171,10 +177,61 @@ configure a project without an agent):
 | `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
 | `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |
 | `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries. |
+| `references DOCUMENT [--json]` | Offline. Finds the `References` section of a markdown or text document and splits it into entries (inferring the numbers a PDF conversion lost, joining entries it split), with each one's DOI, arXiv id, URL, year, family names, title and venue. Needs no configuration. |
+| `review DOCUMENT [--out BIB] [--overwrite] [--no-abstracts] [--json] [--timeout S]` | Finds every reference of a plain-text bibliography, checks its link and compares what the document says with the source, writes a `.bib` and reports (see below). Needs no configuration. |
 | `config ACTION` | Detects, writes and checks `.bib-curator.json` (see above). |
 | `keys set\|list\|unset\|path` | Manages your API keys (see below). |
 
 Every check only reports; nothing is fixed behind your back.
+
+## Reviewing a manuscript with a plain-text bibliography
+
+`.tex` projects keep their references in a `.bib`. A manuscript you *receive*
+(to review it, say) usually arrives converted from PDF to markdown, with a
+numbered list of plain-text references. `bib-curator review` checks that list
+the way the plugin checks a `.bib`, and says which references **cannot be found**:
+
+```
+/bib-curator:review paper.md          # in your agent (/bib-curator/review in opencode)
+bib-curator references paper.md       # only parse the list, offline
+bib-curator review paper.md           # from a terminal
+```
+
+It needs no `.bib-curator.json` and does not change the document. For each
+reference:
+
+- with a **DOI**: CrossRef answers it. A DOI CrossRef does not know but another
+  agency registered (DataCite, Zenodo, ...) is `unverified-metadata`. A DOI nobody
+  knows is `not-found` ("DOI not registered") and is *not* searched by title: the
+  wrong DOI is the finding;
+- with an **arXiv id**: arXiv answers it;
+- with **neither**: a title search in CrossRef (`query.bibliographic`, with the
+  whole text of the reference), then OpenAlex, then arXiv. A candidate is accepted
+  only when its title is the same, its year is at most one year away and its first
+  family name matches; otherwise the reference is `not-found` and the report
+  shows the best rejected candidate and why it was rejected.
+
+What was found has its link checked (the DOI at doi.org, or the URL) and the
+metadata **as the manuscript wrote it** (family names, title, venue, year)
+compared with the source, like `verify-metadata`. Each reference ends as
+`verified`, `mismatch`, `broken-link`, `unverified-metadata`, `not-found` or
+`error` (a service that did not answer: the run goes on). The report lists the
+**Not found** references with their original text and what was tried.
+
+It writes `<document stem>.bib` next to the document (`--out` to choose; it
+refuses to overwrite a file unless `--overwrite`, before making any request):
+one entry per reference found, built from the source's record, each under a
+`% [N] <original text>` comment, with its abstract unless `--no-abstracts`. What
+was not found goes at the end as `% NOT FOUND [N] <original text>` comments,
+never as invented entries. Exit code: 0 when no reference is `not-found`,
+`mismatch`, `broken-link` or `error`; 1 otherwise; 2 on a usage error (no
+references section, the `.bib` exists). Citations in the body (`[1]`, `[5,6]`) are
+not checked.
+
+The `References`, `Bibliography`, `Literature Cited`, `Works Cited`,
+`Referencias`, `Bibliografía` or `Références` heading is found (the last one
+wins) and the section ends at the next heading, an image, a table or
+"Supporting Information".
 
 ## API keys
 

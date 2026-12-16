@@ -25,15 +25,18 @@ def frontmatter(path):
 
 CHECK = 'uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check'
 GATED = ("abstracts", "add", "find", "prune", "verify")
+# init configures the project and review reads a document given as an argument:
+# neither needs (nor checks for) .bib-curator.json.
+EXEMPT = ("init", "review")
 
 
 def test_commands():
-    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "find", "init", "prune", "verify"]
+    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "find", "init", "prune", "review", "verify"]
     for path in COMMANDS:
         fields, body = frontmatter(path)
         assert fields["description"], path
         assert set(fields) <= {"description", "argument-hint", "allowed-tools"}, path
-        if path.stem != "init":
+        if path.stem not in EXEMPT:
             assert f'uvx --from "${{CLAUDE_PLUGIN_ROOT}}" bib-curator {path.stem} $ARGUMENTS' in body, path
 
 
@@ -50,6 +53,19 @@ def test_every_command_but_init_starts_with_config_check():
         assert "/bib-curator:init" in body and "**stop**" in body, name
         assert "do not suggest passing\nfiles" in body, name
         assert "give a `.tex` and a `.bib`" not in body and "create `.bib-curator.json` with" not in body, name
+
+
+def test_review_command():
+    fields, body = frontmatter(ROOT / "commands" / "review.md")
+    assert fields["allowed-tools"] == "Bash, Read"
+    main_call = 'uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator review $ARGUMENTS'
+    assert main_call in body
+    assert CHECK not in body and "/bib-curator:init" not in body  # needs no configuration
+    assert "ask the user for the path of the document" in body
+    # the references not found come first in the report
+    assert body.index("The references not found first") < body.index("Then the mismatches and broken links")
+    assert "do not edit the document or the generated `.bib`" in body.replace("**", "")
+    assert "bib-curator keys set NAME" in body and "Never ask the user to give you a key" in body
 
 
 def test_init_command():
@@ -99,8 +115,8 @@ def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.2.0"
-    assert bib_curator.__version__ == "0.2.0"
+    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.3.0"
+    assert bib_curator.__version__ == "0.3.0"
 
 
 def test_package_json():

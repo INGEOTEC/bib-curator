@@ -23,12 +23,13 @@ from .commands import (
     keys,
     prune,
     references,
+    review,
     verify,
     verify_links,
     verify_metadata,
 )
 
-COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, abstracts, find, add, keys, config_cmd, references)
+COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, abstracts, find, add, keys, config_cmd, references, review)
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -98,3 +98,25 @@ def abstract_by_doi(doi: str, timeout: float = http.DEFAULT_TIMEOUT) -> str | No
     """The abstract the publisher deposited at CrossRef (JATS), or ``None``."""
     record = fetch(doi, timeout)
     return (record.abstract or None) if record else None
+
+
+def search_bibliographic(text: str, rows: int = 5, timeout: float = http.DEFAULT_TIMEOUT) -> list[Record]:
+    """The best ``rows`` works for a free-text reference (``query.bibliographic``).
+
+    CrossRef matches the whole citation (authors, title, venue, year) against
+    its index, so an unparsed reference can be given as it was written. The
+    records are candidates, ranked by CrossRef: it is up to the caller to accept
+    one. Raises :class:`~bib_curator.http.RequestError` subclasses on failure.
+    """
+    query = urllib.parse.urlencode({"query.bibliographic": " ".join(text.split()), "rows": max(1, rows)})
+    response = http.get(f"https://api.crossref.org/works?{query}", timeout=timeout,
+                        headers={"Accept": "application/json"})
+    if not response.ok:
+        raise http.StatusError(f"GET {response.url}: HTTP {response.status}", url=response.url,
+                               status=response.status)
+    try:
+        items = (response.json().get("message") or {}).get("items") or []
+        return [parse(item) for item in items]
+    except (ValueError, AttributeError, TypeError):
+        raise http.StatusError(f"GET {response.url}: unexpected answer", url=response.url,
+                               status=response.status) from None
