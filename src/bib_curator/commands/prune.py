@@ -13,6 +13,8 @@ A Pandoc/Quarto document (``.qmd``, ``.md``, ``.markdown``, ``.Rmd``) is read
 with the ``@key`` syntax: code, math, comments and cross-references such as
 ``@sec-intro`` are not citations, and the keys of the front matter's
 ``nocite`` count as cited. With ``nocite: @*`` the whole ``.bib`` is kept.
+Given a Quarto project (``_quarto.yml``), it keeps what the documents that use
+that ``.bib`` cite.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ def add_parser(subparsers) -> argparse.ArgumentParser:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("tex_file", help=".tex or .qmd/.md file to scan for citations")
+    parser.add_argument("tex_file", help=".tex, .qmd/.md or _quarto.yml to scan for citations")
     parser.add_argument("bib_file", help=".bib file with all the references")
     parser.add_argument("output_bib", help="output .bib with only the cited references")
     parser.add_argument(
@@ -46,7 +48,7 @@ def add_parser(subparsers) -> argparse.ArgumentParser:
 
 
 def run(args) -> int:
-    in_order = bib.cited_keys_in_file(args.tex_file)
+    in_order = bib.cited_keys_in_file(args.tex_file, args.bib_file)
     keep_all = "*" in in_order  # nocite: @* in a Pandoc/Quarto document
     in_order = [key for key in in_order if key != "*"]
     cited_keys = in_order if args.order == "appearance" else set(in_order)

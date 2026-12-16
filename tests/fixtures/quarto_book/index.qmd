@@ -1,0 +1,4 @@
+# Preface {.unnumbered}
+
+The first group is in order [@alpha2000; @beta2010], and @gamma2015 says more.
+See @sec-methods for the method.

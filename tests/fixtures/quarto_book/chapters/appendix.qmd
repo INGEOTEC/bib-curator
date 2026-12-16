@@ -1,0 +1,8 @@
+# Appendix
+
+```{python}
+import numpy as np
+x = a @ b
+```
+
+Out of order too [@gamma2015; @beta2010].

@@ -119,3 +119,39 @@ def test_prune_nocite_star_alone_does_not_warn_about_no_citations(tmp_path, caps
     (tmp_path / "r.bib").write_text("@article{a, year = {2000}}\n")
     assert main(["prune", str(document), str(tmp_path / "r.bib"), str(tmp_path / "o.bib")]) == 0
     assert "no citations found" not in capsys.readouterr().err
+
+
+def test_prune_a_quarto_project_keeps_what_the_documents_with_that_bib_cite(fixtures, tmp_path, capsys):
+    book = fixtures / "quarto_book"
+    output = tmp_path / "out.bib"
+    assert main(["prune", str(book / "_quarto.yml"), str(book / "references.bib"), str(output)]) == 0
+    captured = capsys.readouterr()
+    # the union of index, methods (with its nocite) and the appendix; not what intro.qmd
+    # cites against its own other.bib, nor unused1999
+    assert quarto_keys(output) == ["alpha2000", "beta2010", "gamma2015", "delta2020", "epsilon2005"]
+    assert captured.err == ""
+
+
+def test_prune_a_quarto_project_with_its_own_bib_chapter(fixtures, tmp_path):
+    book = fixtures / "quarto_book"
+    output = tmp_path / "out.bib"
+    assert main(["prune", str(book / "chapters" / "intro.qmd"), str(book / "other.bib"), str(output)]) == 0
+    assert quarto_keys(output) == ["own2018", "own2019"]
+
+
+def test_prune_a_project_with_nocite_star_keeps_everything(tmp_path, capsys):
+    (tmp_path / "_quarto.yml").write_text("bibliography: r.bib\nbook:\n  chapters: [a.qmd, b.qmd]\n")
+    (tmp_path / "a.qmd").write_text("[@x]\n")
+    (tmp_path / "b.qmd").write_text("---\nnocite: '@*'\n---\n")
+    (tmp_path / "r.bib").write_text("@article{x, year={2000}}\n@article{y, year={2001}}\n")
+    assert main(["prune", str(tmp_path / "_quarto.yml"), str(tmp_path / "r.bib"), str(tmp_path / "o.bib")]) == 0
+    assert quarto_keys(tmp_path / "o.bib") == ["x", "y"]
+    assert "keeping every entry" in capsys.readouterr().err
+
+
+def test_prune_a_project_with_a_missing_chapter_is_a_clean_error(tmp_path, capsys):
+    (tmp_path / "_quarto.yml").write_text("book:\n  chapters: [gone.qmd]\n")
+    (tmp_path / "r.bib").write_text("")
+    assert main(["prune", str(tmp_path / "_quarto.yml"), str(tmp_path / "r.bib"), str(tmp_path / "o.bib")]) == 2
+    err = capsys.readouterr().err
+    assert "gone.qmd" in err and "Traceback" not in err

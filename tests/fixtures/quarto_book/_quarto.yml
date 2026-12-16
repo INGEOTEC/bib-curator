@@ -1,0 +1,21 @@
+# A synthetic Quarto book (not copied from any real project).
+project:
+  type: book
+  output-dir: _book
+
+bibliography: references.bib
+
+book:
+  title: "A synthetic book"
+  chapters:
+    - index.qmd
+    - part: "Basics"
+      chapters:
+        - chapters/intro.qmd
+        - href: chapters/methods.qmd
+  appendices:
+    - chapters/appendix.qmd
+
+format:
+  html:
+    theme: cosmo

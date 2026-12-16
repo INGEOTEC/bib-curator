@@ -1,0 +1,4 @@
+# A profile: it only changes the format. It is ignored.
+format:
+  html:
+    theme: darkly

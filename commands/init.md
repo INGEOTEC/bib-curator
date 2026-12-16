@@ -28,8 +28,24 @@ uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config detect
 prints a proposal as JSON: `manuscripts` (each `.tex` with a `\documentclass` and
 an uncommented `\bibliography{...}` or `\addbibresource{...}`, paired with the
 `.bib` it names), `unresolved` (references whose file does not exist),
-`unreferenced_bibs` (`.bib` files no document uses), `guard_ref` and `checks`. It
-is a proposal, not an answer. Then:
+`unreferenced_bibs` (`.bib` files no document uses), `guard_ref` and `checks`, and
+`skipped` when it set something aside (a notebook, an unreadable `_quarto.yml`).
+It is a proposal, not an answer.
+
+Each manuscript has a `kind`, so you can describe it to the user:
+
+- `latex`: a `.tex` and its `.bib`;
+- `quarto-project`: a Quarto project (`_quarto.yml`) as **one** manuscript,
+  paired with a `.bib` named by its top-level `bibliography:`; the citations are
+  those of every document of the project that uses that `.bib`;
+- `pandoc`: a `.qmd`/`.md`/`.Rmd` document whose own front matter declares a
+  `bibliography:` (a chapter with its own `.bib`, or a standalone document).
+
+`kind` exists only in the proposal. **Never pass it to `config write`**: the
+file only has `tex` and `bib` for each manuscript (`write` refuses anything
+else). The field is still called `tex` even when it points to a `.qmd` or to a
+`_quarto.yml`. Rendering output (`_book/`, `_site/`, `_freeze/`) and the
+`_quarto-<profile>.yml` profiles are ignored by `detect`. Then:
 
 ```bash
 uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config current
@@ -51,7 +67,11 @@ backup copy, `unresolved` references (a typo, or a `.bib` that is not in the
 project), and `unreferenced_bibs` (a `.bib` no document uses: maybe a leftover,
 maybe the one the user wants). If `manuscripts` is empty, explain why from
 `unresolved` and the files, and ask the user for the `.tex`/`.bib` pairs they
-want (the "Other" answer): do not invent paths.
+want (the "Other" answer): do not invent paths. For a Quarto project, the
+recommended answer is the `quarto-project` pair (`_quarto.yml` plus its `.bib`),
+**not** one pair per chapter: each link is then checked once, and `prune` keeps
+everything the whole book cites. Offer a `pandoc` pair only for a chapter or a
+document that really has its own `.bib`.
 
 ## 3. Ask the user
 
@@ -61,8 +81,8 @@ a follow-up call only if they do not fit in one. Offer the detected value first,
 marked as recommended (on an already configured project, the current value first,
 marked as current).
 
-1. **Manuscripts** (multi-select): the detected `(tex, bib)` pairs, the ones in
-   the current configuration first on a re-run. If the tool shows few options,
+1. **Manuscripts** (multi-select): the detected `(tex, bib)` pairs (without
+   their `kind`), the ones in the current configuration first on a re-run. If the tool shows few options,
    print the whole list in the message and offer groups ("all of them", "only
    these") plus "Other" for a typed list. When many `.tex` share one `.bib`, say
    so, and say that one representative `.tex` per `.bib` is enough for

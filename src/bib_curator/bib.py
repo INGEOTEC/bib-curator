@@ -13,9 +13,12 @@ import re
 from typing import Iterator, NamedTuple
 
 import bibtexparser
+import yaml
 from bibtexparser.bibdatabase import BibDatabase
 from bibtexparser.bparser import BibTexParser
 from bibtexparser.bwriter import BibTexWriter
+
+from . import quarto
 
 # Any natbib/biblatex citation command: \cite, \citep, \Citet*, \parencite,
 # \textcite, \autocite, \footcite, \nocite, ... with optional arguments such
@@ -65,6 +68,14 @@ class Citation(NamedTuple):
     keys: list[str]
 
 
+class FileCitation(NamedTuple):
+    """A :class:`Citation` of a document of a Quarto project: it also says which one."""
+
+    line: int
+    keys: list[str]
+    file: str
+
+
 def parenthetical_citations(text: str) -> Iterator[Citation]:
     """Every ``\\citep``/``\\citet`` in LaTeX source, with its line and keys."""
     for match in PARENTHETICAL_CITE_RE.finditer(text):
@@ -111,19 +122,6 @@ def _blank(text: str) -> str:
     return re.sub(r"[^\r\n]", " ", text)
 
 
-def _split_front_matter(text: str) -> tuple[str, str]:
-    """``(front_matter, rest)``: the YAML block at the very start, if any."""
-    first = text.split("\n", 1)[0].lstrip("﻿")
-    if first.rstrip() != "---":
-        return "", text
-    offset = len(text.split("\n", 1)[0]) + 1
-    for line in text[offset:].splitlines(keepends=True):
-        offset += len(line)
-        if line.strip() in ("---", "..."):
-            return text[:offset], text[offset:]
-    return "", text
-
-
 def _blank_fenced_code(text: str) -> str:
     """``text`` without the fenced code blocks (`````` and ``~~~``, with or
     without a ``{python}``/``{r}`` header)."""
@@ -163,28 +161,14 @@ def _pandoc_keys_in(text: str) -> list[str]:
 def _pandoc_body(text: str) -> tuple[str, str]:
     """``(front_matter, body)`` where the body has no code, math or comments
     but keeps every line break, so the line numbers are those of ``text``."""
-    front, rest = _split_front_matter(text)
+    front, rest = quarto.split_front_matter(text)
     body = _blank(front) + _blank_fenced_code(rest)
     for regex in (_HTML_COMMENT_RE, _INLINE_CODE_RE, _DISPLAY_MATH_RE, _INLINE_MATH_RE, _URL_RE):
         body = _blank_matches(regex, body)
     return front, body
 
 
-def _nocite_keys(front_matter: str) -> list[str]:
-    """The keys of the ``nocite`` field of a YAML front matter (``*`` for ``@*``).
-
-    A small dedicated reader: the ``nocite:`` line and its continuation
-    lines (a ``|`` or ``>`` block, a quoted string or a list).
-    """
-    match = _NOCITE_RE.search(front_matter)
-    if not match:
-        return []
-    lines = [match.group(1)]
-    for line in front_matter[match.end():].splitlines()[1:]:
-        if line.strip() in ("---", "...") or (line.strip() and not line[0].isspace() and not line.startswith("-")):
-            break
-        lines.append(line)
-    text = "\n".join(lines)
+def _nocite_keys_in_text(text: str) -> list[str]:
     keys = []
     for found in re.finditer(r"(?<![\w\\])@\*|" + PANDOC_CITE_RE.pattern, text):
         if found.group(0) == "@*":
@@ -192,6 +176,37 @@ def _nocite_keys(front_matter: str) -> list[str]:
             continue
         keys.extend(_pandoc_keys_in(found.group(0)))
     return keys
+
+
+def _nocite_keys(front_matter: str) -> list[str]:
+    """The keys of the ``nocite`` field of a YAML front matter (``*`` for ``@*``).
+
+    Read with PyYAML. Pandoc itself rejects a ``nocite`` that is not valid YAML
+    (an unquoted ``@a`` cannot start a plain scalar); rather than lose its keys,
+    the ``nocite:`` line and its continuation lines are then read as text.
+    """
+    if not front_matter:
+        return []
+    try:
+        value = quarto.parse_front_matter(front_matter).get("nocite")
+    except yaml.YAMLError:
+        return _nocite_keys_in_text(_nocite_block(front_matter))
+    if isinstance(value, list):
+        value = "\n".join(v for v in value if isinstance(v, str))
+    return _nocite_keys_in_text(value) if isinstance(value, str) else []
+
+
+def _nocite_block(front_matter: str) -> str:
+    """The ``nocite:`` line of a front matter and its continuation lines, as text."""
+    match = _NOCITE_RE.search(front_matter)
+    if not match:
+        return ""
+    lines = [match.group(1)]
+    for line in front_matter[match.end():].splitlines()[1:]:
+        if line.strip() in ("---", "...") or (line.strip() and not line[0].isspace() and not line.startswith("-")):
+            break
+        lines.append(line)
+    return "\n".join(lines)
 
 
 def pandoc_cited_keys_in_text(text: str) -> list[str]:
@@ -228,31 +243,59 @@ def is_pandoc_file(path) -> bool:
     return str(path).lower().endswith(PANDOC_SUFFIXES)
 
 
-def cited_keys_in_file(path) -> list[str]:
+def _project_documents(project_path, bib_path):
+    """``(project, documents)``: the documents of a Quarto project that use ``bib_path``
+    (all of them without one)."""
+    project = quarto.load_project(project_path)
+    documents = [
+        d for d in project.documents
+        if bib_path is None or quarto.uses_bibliography(project, d, bib_path)
+    ]
+    return project, documents
+
+
+def cited_keys_in_file(path, bib_path=None) -> list[str]:
     """Keys cited in a document, in order of first citation, ``*`` included.
 
     Pandoc syntax for ``.qmd``, ``.md``, ``.markdown`` and ``.Rmd``; LaTeX for
     everything else. ``*`` (``nocite: @*``) is only ever returned for Pandoc.
+
+    A Quarto project (``_quarto.yml``) is the union of its documents, in their
+    order, restricted to those that use ``bib_path`` when it is given (a
+    document with its own ``bibliography:`` does not count for the project's).
     """
+    if quarto.is_project_file(path):
+        keys: dict[str, None] = {}
+        for document in _project_documents(path, bib_path)[1]:
+            for key in pandoc_cited_keys_in_text(_read_text(document)):
+                keys.setdefault(key, None)
+        return list(keys)
     text = _read_text(path)
     return pandoc_cited_keys_in_text(text) if is_pandoc_file(path) else cited_keys_in_text(text)
 
 
-def extract_cited_keys_in_order(path) -> list[str]:
-    """Keys cited in a document (``.tex`` or Pandoc/Quarto), without
-    repetition, in order of first citation. Like LaTeX's ``\\nocite{*}``, a
-    ``nocite: @*`` adds no key (see :func:`cited_keys_in_file`)."""
-    return [key for key in cited_keys_in_file(path) if key != "*"]
+def extract_cited_keys_in_order(path, bib_path=None) -> list[str]:
+    """Keys cited in a document (``.tex``, Pandoc/Quarto or a Quarto project),
+    without repetition, in order of first citation. Like LaTeX's
+    ``\\nocite{*}``, a ``nocite: @*`` adds no key (see :func:`cited_keys_in_file`)."""
+    return [key for key in cited_keys_in_file(path, bib_path) if key != "*"]
 
 
-def extract_cited_keys(path) -> set[str]:
-    """The set of keys cited in a document (``.tex`` or Pandoc/Quarto)."""
-    return set(extract_cited_keys_in_order(path))
+def extract_cited_keys(path, bib_path=None) -> set[str]:
+    """The set of keys cited in a document (see :func:`extract_cited_keys_in_order`)."""
+    return set(extract_cited_keys_in_order(path, bib_path))
 
 
-def citation_groups_in_file(path) -> list[Citation]:
+def citation_groups_in_file(path, bib_path=None) -> list[Citation | FileCitation]:
     """The multi-key citations of a document, with their lines: ``\\citep``/
-    ``\\citet`` for LaTeX, ``[@a; @b]`` for Pandoc/Quarto."""
+    ``\\citet`` for LaTeX, ``[@a; @b]`` for Pandoc/Quarto. For a Quarto project,
+    those of each of its documents (see :func:`cited_keys_in_file`), as :class:`FileCitation`."""
+    if quarto.is_project_file(path):
+        groups = []
+        for document in _project_documents(path, bib_path)[1]:
+            for group in pandoc_citation_groups(_read_text(document)):
+                groups.append(FileCitation(group.line, group.keys, str(document)))
+        return groups
     text = _read_text(path)
     groups = pandoc_citation_groups(text) if is_pandoc_file(path) else parenthetical_citations(text)
     return list(groups)

@@ -82,6 +82,10 @@ def test_init_command():
                   "never commits or pushes"):
         assert topic in body, topic
     assert "TMPDIR" in body and "mktemp" in body and "outside the project" in body
+    # Quarto: what detect proposes and how init has to treat it
+    for topic in ("`quarto-project`", "`pandoc`", "`kind`", "Never pass it to `config write`", "`_quarto.yml`",
+                  "still called `tex`", "**not** one pair per chapter", "`skipped`"):
+        assert topic in body, topic
 
 
 def test_add_and_verify_read_the_skill():

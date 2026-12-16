@@ -103,7 +103,7 @@ def compare(entry: dict, record: Record) -> list[Finding]:
 
 
 def check(tex, bib_path, timeout: float) -> int:
-    keys = bib.extract_cited_keys_in_order(tex)
+    keys = bib.extract_cited_keys_in_order(tex, bib_path)
     entries = bib.load_bibliography(bib_path).entries_dict
     findings: list[Finding] = []
     skipped, errors, checked = [], [], 0

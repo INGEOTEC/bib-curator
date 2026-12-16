@@ -1,0 +1,5 @@
+---
+bibliography: ghost.bib
+---
+
+Rendering output, never read: @ghostkey.

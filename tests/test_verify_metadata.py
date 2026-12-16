@@ -240,3 +240,13 @@ def test_verify_metadata_on_a_quarto_document(tmp_path, web, capsys):
     out = capsys.readouterr().out
     assert "skipped  A" in out and "skipped  C" in out and "skipped  B" not in out
     assert "2 cited entries" in out
+
+
+def test_verify_metadata_on_a_quarto_project_lists_each_key_once(fixtures, web, capsys):
+    book = fixtures / "quarto_book"
+    web({})
+    assert main(["verify-metadata", str(book / "_quarto.yml"), str(book / "references.bib")]) == 0
+    out = capsys.readouterr().out
+    skipped = [line.split()[1] for line in out.splitlines() if line.startswith("skipped")]
+    assert skipped == ["alpha2000", "beta2010", "gamma2015", "epsilon2005", "delta2020"]
+    assert "5 cited entries" in out

@@ -121,3 +121,23 @@ def test_verify_links_quarto_checks_the_cited_keys(tmp_path, web, capsys):
     opener = web({"HEAD https://doi.org/10.1/x": 302})
     assert main(["verify-links", str(tmp_path / "a.qmd"), str(tmp_path / "a.bib")]) == 0
     assert [u for _, u, _ in opener.requests] == ["https://doi.org/10.1/x"]
+
+
+def test_verify_links_on_a_quarto_project_checks_each_key_once(fixtures, web, tmp_path, capsys):
+    import shutil
+
+    book = tmp_path / "book"
+    shutil.copytree(fixtures / "quarto_book", book)
+    entries = "".join(
+        f"@article{{{key}, doi = {{10.1/{key}}}}}\n"
+        for key in ("alpha2000", "beta2010", "gamma2015", "delta2020", "epsilon2005", "unused1999")
+    )
+    (book / "references.bib").write_text(entries)
+    opener = web({"*": 302})
+    assert main(["verify-links", str(book / "_quarto.yml"), str(book / "references.bib")]) == 0
+    urls = [url for _, url, _ in opener.requests]
+    # alpha2000, beta2010 and gamma2015 are cited by several chapters: still one request each;
+    # unused1999 is cited by none
+    assert sorted(urls) == sorted(f"https://doi.org/10.1/{k}" for k in
+                                  ("alpha2000", "beta2010", "gamma2015", "delta2020", "epsilon2005"))
+    assert "5 cited entries: 5 resolve" in capsys.readouterr().out

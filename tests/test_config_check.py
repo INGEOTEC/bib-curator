@@ -162,3 +162,41 @@ def test_tracking_missing_file_and_no_git(tmp_path, monkeypatch, capsys):
 def test_config_without_action(capsys):
     assert main(["config"]) == 2
     assert "choose an action" in capsys.readouterr().err
+
+
+def test_quarto_project_manuscript_is_valid(fixtures, tmp_path, monkeypatch, capsys):
+    import shutil
+
+    shutil.copytree(fixtures / "quarto_book", tmp_path / "book")
+    configure(tmp_path / "book", [{"tex": "_quarto.yml", "bib": "references.bib"}])
+    monkeypatch.chdir(tmp_path / "book")
+    assert main(["config", "check"]) == 0
+
+
+def test_quarto_project_with_a_missing_chapter_is_named(fixtures, tmp_path, monkeypatch, capsys):
+    import shutil
+
+    shutil.copytree(fixtures / "quarto_book", tmp_path / "book")
+    (tmp_path / "book" / "chapters" / "methods.qmd").unlink()
+    configure(tmp_path / "book", [{"tex": "_quarto.yml", "bib": "references.bib"}])
+    monkeypatch.chdir(tmp_path / "book")
+    assert main(["config", "check"]) == 2
+    err = capsys.readouterr().err
+    assert "chapters/methods.qmd" in err and "do not exist" in err and "Traceback" not in err
+
+
+def test_quarto_project_with_invalid_yaml(tmp_path, monkeypatch, capsys):
+    touch(tmp_path, "references.bib")
+    (tmp_path / "_quarto.yml").write_text("book: [unclosed\n")
+    configure(tmp_path, [{"tex": "_quarto.yml", "bib": "references.bib"}])
+    monkeypatch.chdir(tmp_path)
+    assert main(["config", "check"]) == 2
+    assert "invalid YAML" in capsys.readouterr().err
+
+
+def test_missing_quarto_yml_is_a_missing_file(tmp_path, monkeypatch, capsys):
+    touch(tmp_path, "references.bib")
+    configure(tmp_path, [{"tex": "_quarto.yml", "bib": "references.bib"}])
+    monkeypatch.chdir(tmp_path)
+    assert main(["config", "check"]) == 2
+    assert "_quarto.yml" in capsys.readouterr().err

@@ -52,7 +52,7 @@ and `.bib` as arguments.
 
 - [`uv`](https://docs.astral.sh/uv/) (the commands run the CLI with
   `uvx --from <plugin directory> bib-curator ...`; the first run downloads its
-  single dependency, `bibtexparser`, and caches it);
+  two dependencies, `bibtexparser` and `pyyaml`, and caches them);
 - `python3` (3.11 or newer for the CLI; the hook and the opencode renderer
   need only the standard library);
 - `git`, for `guard`.
@@ -136,7 +136,9 @@ is optional:
 ```
 
 - `manuscripts`: the `.tex`/`.bib` pairs the checks run on when no files are
-  given (paths relative to the file);
+  given (paths relative to the file). The field is called `tex` even when it
+  points to a `.qmd`, an `.md` or a Quarto project's `_quarto.yml` (see
+  [Quarto projects](#quarto-projects));
 - `checks`: which checks `verify` runs (default: all five);
 - `key_pattern`: a regular expression keys must match in full (default: the
   `LastnameYearFirstwordLastword` rule);
@@ -156,7 +158,7 @@ configure a project without an agent):
 
 | Action | What it does |
 | --- | --- |
-| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Writes nothing. |
+| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Also proposes Quarto projects (`_quarto.yml` plus its `.bib`) and Pandoc documents whose front matter has a `bibliography:` (see [Quarto projects](#quarto-projects)). Each manuscript has a `kind` (`latex`, `quarto-project` or `pandoc`) that exists only in this output: `write` takes `tex` and `bib` alone and refuses anything else. `skipped` lists what was set aside (notebooks, an unreadable `_quarto.yml`). Writes nothing. |
 | `config current` | Prints the fields the existing file contains (`{}` without one). |
 | `config write --values-file FILE` | Merges the JSON object in FILE over the file (created in the working directory if there is none). `null` removes a field; fields not given stay as they are. The result is validated first and written atomically; one line per field: `added`, `changed`, `removed` or `unchanged`. Exit 2, file untouched, if the result is invalid. |
 | `config check` | Exit 0 with `ok: <path>` when the file is valid, lists at least one manuscript and every listed file exists. Exit 2 with a message otherwise (this is what every plugin command runs first). |
@@ -207,6 +209,52 @@ citations:
 `\citep{a,b}`; narrative citations are not groups. This is static text
 analysis: nothing is rendered and no chunk is run. (A document whose
 bibliography is *plain text* is a different case: see `review` below.)
+
+### Quarto projects
+
+A Quarto book or website is one manuscript: `_quarto.yml` (or `_quarto.yaml`)
+plays the part of the `.tex`, and the commands read every document the project
+renders.
+
+```json
+{
+  "manuscripts": [{"tex": "_quarto.yml", "bib": "references.bib"}]
+}
+```
+
+```
+bib-curator cite-order _quarto.yml references.bib   # file:line: [...] for each group out of order
+bib-curator prune _quarto.yml references.bib out.bib # what the whole book cites
+bib-curator verify-links _quarto.yml references.bib  # each cited key once, however many chapters cite it
+```
+
+- **What `config detect` proposes.** With a `_quarto.yml` at the project root,
+  one pair `{"tex": "_quarto.yml", "bib": ...}` for each `.bib` of its top-level
+  `bibliography:` (a string or a list), plus one pair for each document of the
+  project whose own front matter declares a `bibliography:` (it replaces the
+  project's for that document). Without a project, each `.qmd`/`.md`/`.Rmd` that
+  declares one. `/bib-curator:init` recommends the project pair, not one pair per
+  chapter, so every link is checked once.
+- **Which documents.** A book's chapters and appendices (items can be paths,
+  `href`/`file` objects or parts `{part: ..., chapters: [...]}`). For a website
+  or any other project, `project.render` (globs and `!` exclusions included) or,
+  without it, every `.qmd`/`.md`/`.Rmd` except those under a directory or named
+  with a leading `_` or `.`, and the output directory (`output-dir`, `_book` or
+  `_site` by default).
+- **Which keys.** The union of what the documents *that use that `.bib`* cite, in
+  the order of the documents and of first appearance, with their `nocite`
+  (`nocite: @*` keeps the whole `.bib` in `prune`). A chapter with its own
+  `bibliography:` does not count for the project's `.bib`, but it does for its
+  own. A document that declares no bibliography anywhere counts for any `.bib`.
+- **What is not a citation.** The same as for any Pandoc document: Quarto
+  cross-references (`@sec-...`, `@fig-...`, `@tbl-...`, `@eq-...`), code, math,
+  comments and e-mail addresses.
+- **What is ignored.** The `_quarto-<profile>.yml` profiles (the main
+  `_quarto.yml` is used), rendering output (`_book/`, `_site/`, `_freeze/`) and
+  notebooks (`.ipynb`: listed under `skipped`, never read). Nothing is rendered
+  and no chunk is run.
+- **Errors.** `config check` (and so every plugin command) reports an invalid
+  `_quarto.yml` with its YAML error, and a listed document that does not exist.
 
 ## Reviewing a manuscript with a plain-text bibliography
 

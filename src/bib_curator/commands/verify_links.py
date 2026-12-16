@@ -92,7 +92,7 @@ def check_entries(entries: dict, keys, timeout: float):
 
 
 def check(tex, bib_path, timeout: float) -> int:
-    keys = bib.extract_cited_keys(tex)
+    keys = bib.extract_cited_keys(tex, bib_path)
     entries = {entry["ID"]: entry for entry in bib.load_bibliography(bib_path).entries}
     rows = check_entries(entries, keys, timeout)
 
