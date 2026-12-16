@@ -27,7 +27,6 @@ def test_defaults_without_file(tmp_path):
     assert loaded.path is None
     assert loaded.root == tmp_path.resolve()
     assert loaded.manuscripts == ()
-    assert loaded.key_pattern is None
     assert loaded.checks is None
     assert loaded.guard_ref is None
     assert loaded.sources is None
@@ -45,7 +44,6 @@ def test_full_file(tmp_path):
         tmp_path / ".bib-curator.json",
         {
             "manuscripts": [{"tex": "paper/main.tex", "bib": "paper/refs.bib"}],
-            "key_pattern": "^[A-Z][a-z]+\\d{4}$",
             "checks": ["verify-links", "cite-order"],
             "guard_ref": "origin/main",
             "sources": ["openalex", "arxiv"],
@@ -55,7 +53,7 @@ def test_full_file(tmp_path):
     loaded = load_config(start=tmp_path)
     root = tmp_path.resolve()
     assert loaded.manuscripts == (config.Manuscript(root / "paper/main.tex", root / "paper/refs.bib"),)
-    assert loaded.key_pattern == "^[A-Z][a-z]+\\d{4}$"
+    assert loaded.obsolete == ()
     assert loaded.checks == ("verify-links", "cite-order")
     assert loaded.guard_ref == "origin/main"
     assert loaded.sources == ("openalex", "arxiv")
@@ -89,9 +87,54 @@ def test_nested_secret_field_refused(tmp_path):
         load_config(start=tmp_path)
 
 
-def test_key_pattern_is_not_a_secret(tmp_path):
-    write(tmp_path / ".bib-curator.json", {"key_pattern": "x"})
-    assert load_config(start=tmp_path).key_pattern == "x"
+@pytest.mark.parametrize("value", ["x", "", None, 3])
+def test_key_pattern_is_accepted_ignored_and_not_a_secret(tmp_path, value):
+    write(tmp_path / ".bib-curator.json", {"key_pattern": value})
+    loaded = load_config(start=tmp_path)
+    assert not hasattr(loaded, "key_pattern")
+    assert loaded.obsolete == ("key_pattern",)
+    assert config._secret_fields({"key_pattern": value}) == []
+
+
+def test_key_pattern_is_exempt_only_at_the_top_level(tmp_path):
+    assert config._secret_fields({"manuscripts": [{"key_pattern": "x"}]}) == ["manuscripts[0].key_pattern"]
+
+
+def test_key_names_check_is_filtered_and_recorded(tmp_path):
+    write(tmp_path / ".bib-curator.json",
+          {"checks": ["key-names", "cite-order", "key-names"], "key_pattern": "^x"})
+    loaded = load_config(start=tmp_path)
+    assert loaded.checks == ("cite-order",)
+    assert loaded.obsolete == ("key_pattern", "checks: key-names")
+
+
+def test_only_key_names_means_the_default_checks(tmp_path):
+    write(tmp_path / ".bib-curator.json", {"checks": ["key-names"]})
+    loaded = load_config(start=tmp_path)
+    assert loaded.checks is None
+    assert loaded.obsolete == ("checks: key-names",)
+
+
+def test_known_checks_no_longer_has_key_names():
+    assert config.KNOWN_CHECKS == ("verify-links", "verify-metadata", "cite-order", "guard")
+    assert "key_pattern" not in config.FIELDS
+
+
+def test_other_unknown_checks_are_still_an_error(tmp_path):
+    write(tmp_path / ".bib-curator.json", {"checks": ["key-names", "key-name"]})
+    with pytest.raises(ConfigError, match="unknown check.*key-name\\b"):
+        load_config(start=tmp_path)
+
+
+def test_warn_obsolete_prints_one_line(tmp_path, capsys):
+    write(tmp_path / ".bib-curator.json", {"key_pattern": "x", "checks": ["key-names"]})
+    config.warn_obsolete(load_config(start=tmp_path))
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and err.startswith("warning: ")
+    assert "key_pattern, checks: key-names" in err
+    write(tmp_path / ".bib-curator.json", {"timeout": 3})
+    config.warn_obsolete(load_config(start=tmp_path))
+    assert capsys.readouterr().err == ""
 
 
 @pytest.mark.parametrize(
@@ -106,7 +149,6 @@ def test_key_pattern_is_not_a_secret(tmp_path):
         ({"sources": [1]}, "sources"),
         ({"timeout": 0}, "timeout"),
         ({"timeout": True}, "timeout"),
-        ({"key_pattern": ""}, "key_pattern"),
         ({"guard_ref": 5}, "guard_ref"),
     ],
 )

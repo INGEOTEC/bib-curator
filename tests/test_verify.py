@@ -29,7 +29,7 @@ def calls(monkeypatch):
     def fake(name, manuscript, config, args):
         seen.append(name)
         print(f"ran {name}")
-        return 1 if name == "key-names" and getattr(fake, "fail", False) else 0
+        return 1 if name == "cite-order" and getattr(fake, "fail", False) else 0
 
     monkeypatch.setattr(verify, "run_check", fake)
     return seen
@@ -44,34 +44,62 @@ def test_runs_only_enabled_checks(project, calls, capsys):
     assert "all checks passed: verify-links, cite-order" in out
 
 
-def test_default_runs_all_five(project, calls):
+def test_default_runs_all_four(project, calls):
     project()
     assert main(["verify"]) == 0
-    assert calls == ["verify-links", "verify-metadata", "key-names", "cite-order", "guard"]
+    assert calls == ["verify-links", "verify-metadata", "cite-order", "guard"]
 
 
 def test_only_option(project, calls):
-    project(checks=["cite-order"])
-    assert main(["verify", "--only", "key-names"]) == 0
-    assert calls == ["key-names"]
+    project(checks=["verify-links", "cite-order"])
+    assert main(["verify", "--only", "cite-order"]) == 0
+    assert calls == ["cite-order"]
+
+
+def test_only_key_names_is_a_usage_error(project, calls, capsys):
+    project()
+    with pytest.raises(SystemExit) as info:
+        main(["verify", "--only", "key-names"])
+    assert info.value.code == 2
+    assert calls == []
+
+
+def test_old_configuration_runs_the_other_checks_and_warns(project, calls, capsys):
+    project(checks=["key-names", "cite-order"], key_pattern="^[A-Z]")
+    assert main(["verify"]) == 0
+    assert calls == ["cite-order"]
+    captured = capsys.readouterr()
+    assert "all checks passed: cite-order" in captured.out
+    warnings = [line for line in captured.err.splitlines() if line.startswith("warning:")]
+    assert len(warnings) == 1
+    assert "key_pattern" in warnings[0] and "checks: key-names" in warnings[0]
+    assert "obsolete" in warnings[0] and "0.4.0" in warnings[0]
+
+
+def test_only_key_names_in_checks_falls_back_to_the_defaults(project, calls, capsys):
+    project(checks=["key-names"])
+    assert main(["verify"]) == 0
+    assert calls == ["verify-links", "verify-metadata", "cite-order", "guard"]
+    assert "obsolete" in capsys.readouterr().err
 
 
 def test_any_failure_exits_1(project, monkeypatch, capsys):
-    project(checks=["key-names", "cite-order"])
-    # real checks, no network needed: the key is fine, the order is fine...
+    project(checks=["cite-order"])
+    # a real check, no network needed: two cited works, in order...
+    open("refs.bib", "a").write(
+        "@article{Old2001Thing, author = {Old, A}, title = {Thing}, year = {2001}}\n"
+    )
+    open("main.tex", "w").write(r"\citep{Old2001Thing,LeCun2015DeepLearning}")
     assert main(["verify"]) == 0
-    # ...then break the key.
-    text = open("refs.bib").read().replace("LeCun2015DeepLearning", "lecun")
-    open("refs.bib", "w").write(text)
-    open("main.tex", "w").write(r"\citep{lecun}")
+    # ...then out of order.
+    open("main.tex", "w").write(r"\citep{LeCun2015DeepLearning,Old2001Thing}")
     capsys.readouterr()
     assert main(["verify"]) == 1
     out = capsys.readouterr().out
-    assert "FAILED: key-names" in out
+    assert "FAILED: cite-order" in out
     # Review fix-1: paths are shown relative to the working directory.
-    assert "== key-names: main.tex refs.bib ==" in out
-    assert "FAILED: key-names (refs.bib)" in out
-    assert "BAD lecun" in out
+    assert "== cite-order: main.tex refs.bib ==" in out
+    assert "FAILED: cite-order (refs.bib)" in out
 
 
 def test_real_network_checks_go_through_fake_opener(project, web, fixtures, capsys):

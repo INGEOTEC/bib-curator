@@ -127,8 +127,7 @@ is optional:
 ```json
 {
   "manuscripts": [{"tex": "main.tex", "bib": "refs.bib"}],
-  "checks": ["verify-links", "verify-metadata", "key-names", "cite-order", "guard"],
-  "key_pattern": null,
+  "checks": ["verify-links", "verify-metadata", "cite-order", "guard"],
   "guard_ref": "origin/main",
   "sources": ["openalex", "arxiv", "crossref", "semanticscholar", "core", "springer", "elsevier"],
   "timeout": 20
@@ -139,9 +138,7 @@ is optional:
   given (paths relative to the file). The field is called `tex` even when it
   points to a `.qmd`, an `.md` or a Quarto project's `_quarto.yml` (see
   [Quarto projects](#quarto-projects));
-- `checks`: which checks `verify` runs (default: all five);
-- `key_pattern`: a regular expression keys must match in full (default: the
-  `LastnameYearFirstwordLastword` rule);
+- `checks`: which checks `verify` runs (default: all four);
 - `guard_ref`: the git ref `guard` compares with (default: the branch
   `origin/HEAD` points to, else `main`);
 - `sources`: the order of sources for `abstracts`, and of OpenAlex and Semantic
@@ -149,7 +146,10 @@ is optional:
 - `timeout`: seconds per request.
 
 Unknown fields are an error, and so is any field that looks like a secret:
-**API keys never go in this file** (see below).
+**API keys never go in this file** (see below). A file written by an older
+version, with `"key-names"` in `checks` or a `key_pattern` field (both removed
+in 0.4.0), still loads: they are ignored, with a warning on stderr, and
+`config write` removes them.
 
 ### `bib-curator config`
 
@@ -159,7 +159,7 @@ configure a project without an agent):
 | Action | What it does |
 | --- | --- |
 | `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Also proposes Quarto projects (`_quarto.yml` plus its `.bib`) and Pandoc documents whose front matter has a `bibliography:` (see [Quarto projects](#quarto-projects)). Each manuscript has a `kind` (`latex`, `quarto-project` or `pandoc`) that exists only in this output: `write` takes `tex` and `bib` alone and refuses anything else. `skipped` lists what was set aside (notebooks, an unreadable `_quarto.yml`). Writes nothing. |
-| `config current` | Prints the fields the existing file contains (`{}` without one). |
+| `config current` | Prints the fields the existing file contains, without the obsolete ones (`{}` without a file). |
 | `config write --values-file FILE` | Merges the JSON object in FILE over the file (created in the working directory if there is none). `null` removes a field; fields not given stay as they are. The result is validated first and written atomically; one line per field: `added`, `changed`, `removed` or `unchanged`. Exit 2, file untouched, if the result is invalid. |
 | `config check` | Exit 0 with `ok: <path>` when the file is valid, lists at least one manuscript and every listed file exists. Exit 2 with a message otherwise (this is what every plugin command runs first). |
 | `config show` | The effective configuration, defaults included. |
@@ -175,7 +175,6 @@ configure a project without an agent):
 | `verify [tex bib] [--only CHECK...] [--ref REF]` | Runs the enabled checks on every manuscript; exit 1 if any fails. |
 | `verify-links [tex bib]` | Every cited entry has a `doi` (checked at doi.org, without following the redirect) or `url` that resolves. |
 | `verify-metadata [tex bib]` | Title, authors in order, venue and year of cited entries match CrossRef or arXiv. |
-| `key-names [bib] [--pattern RE]` | Keys follow `LastnameYearFirstwordLastword` (or `key_pattern`); prints the expected key. |
 | `cite-order tex bib` | The keys of each `\citep`/`\citet` (in a `.qmd`/`.md`, of each `[@a; @b]`) are in chronological order. |
 | `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
 | `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |

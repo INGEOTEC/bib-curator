@@ -5,7 +5,6 @@ from the working directory. Every field is optional::
 
     {
       "manuscripts": [{"tex": "main.tex", "bib": "refs.bib"}],
-      "key_pattern": null,
       "checks": null,
       "guard_ref": null,
       "sources": null,
@@ -15,6 +14,10 @@ from the working directory. Every field is optional::
 ``null`` means "the default of the subcommand that uses the field". Unknown
 fields are an error, and so is any field that looks like a secret: API keys
 are never stored in a project (see ``bib-curator keys set``).
+
+Two things of older versions are still accepted, ignored and warned about, so
+existing projects keep working: ``"key-names"`` inside ``checks`` and the
+``key_pattern`` field (the key-names check was removed in 0.4.0).
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,9 +38,14 @@ CONFIG_FILENAME = ".bib-curator.json"
 DEFAULT_TIMEOUT = 20.0
 
 # The checks ``verify`` can run, in the order it runs them.
-KNOWN_CHECKS = ("verify-links", "verify-metadata", "key-names", "cite-order", "guard")
+KNOWN_CHECKS = ("verify-links", "verify-metadata", "cite-order", "guard")
 
-FIELDS = ("manuscripts", "key_pattern", "checks", "guard_ref", "sources", "timeout")
+FIELDS = ("manuscripts", "checks", "guard_ref", "sources", "timeout")
+
+# Removed in 0.4.0 (the key-names check). Old files that still have them load: the
+# entries are ignored, and ``Config.obsolete`` records them so the user is warned.
+OBSOLETE_FIELDS = ("key_pattern",)
+OBSOLETE_CHECKS = ("key-names",)
 
 _SECRET_WORD_RE = re.compile(r"key|token|secret|password", re.IGNORECASE)
 
@@ -60,11 +69,12 @@ class Config:
     root: Path
     path: Path | None = None
     manuscripts: tuple[Manuscript, ...] = ()
-    key_pattern: str | None = None
     checks: tuple[str, ...] | None = None
     guard_ref: str | None = None
     sources: tuple[str, ...] | None = None
     timeout: float = DEFAULT_TIMEOUT
+    # obsolete entries of the file that were ignored, e.g. "key_pattern", "checks: key-names"
+    obsolete: tuple[str, ...] = ()
     raw: dict = field(default_factory=dict, compare=False, repr=False)
 
 
@@ -89,8 +99,9 @@ def _secret_fields(data, where: str = "") -> list[str]:
     if isinstance(data, dict):
         for name, value in data.items():
             path = f"{where}.{name}" if where else str(name)
-            # ``key_pattern`` (a citation-key pattern) is a real field, not a secret.
-            if not (not where and name in FIELDS) and looks_like_secret(str(name)):
+            # ``key_pattern`` (an obsolete field whose name contains "key") is not a secret.
+            known = not where and (name in FIELDS or name in OBSOLETE_FIELDS)
+            if not known and looks_like_secret(str(name)):
                 found.append(path)
             found.extend(_secret_fields(value, path))
     elif isinstance(data, list):
@@ -107,16 +118,35 @@ def _string_list(path: Path, name: str, value) -> tuple[str, ...] | None:
     return tuple(value)
 
 
-def _checks(path: Path, value) -> tuple[str, ...] | None:
+def _checks(path: Path, value) -> tuple[tuple[str, ...] | None, list[str]]:
+    """``(checks, obsolete)``: the obsolete checks are dropped; a list that was only
+    obsolete checks means "no checks configured" (``None``, the default)."""
     checks = _string_list(path, "checks", value)
+    obsolete = []
     if checks is not None:
-        unknown = [c for c in checks if c not in KNOWN_CHECKS]
+        obsolete = [c for c in dict.fromkeys(checks) if c in OBSOLETE_CHECKS]
+        had = bool(checks)
+        checks = tuple(c for c in checks if c not in OBSOLETE_CHECKS)
+        if had and not checks:
+            checks = None
+        unknown = [c for c in checks or () if c not in KNOWN_CHECKS]
         if unknown:
             raise ConfigError(
                 f"{path}: unknown check(s) in 'checks': {', '.join(unknown)} "
                 f"(known: {', '.join(KNOWN_CHECKS)})"
             )
-    return checks
+    return checks, [f"checks: {c}" for c in obsolete]
+
+
+def warn_obsolete(config: Config) -> None:
+    """One line on stderr when the file has entries that are ignored since 0.4.0."""
+    if config.obsolete:
+        print(
+            f"warning: {config.path}: ignoring obsolete {', '.join(config.obsolete)} "
+            "(the key-names check was removed in 0.4.0); run /bib-curator:init or "
+            "'bib-curator config write' to clean it up",
+            file=sys.stderr,
+        )
 
 
 def parse_config(data, path: Path) -> Config:
@@ -132,7 +162,7 @@ def parse_config(data, path: Path) -> Config:
             "'bib-curator keys set NAME' (the value is read from standard input)."
         )
 
-    unknown = sorted(set(data) - set(FIELDS))
+    unknown = sorted(set(data) - set(FIELDS) - set(OBSOLETE_FIELDS))
     if unknown:
         raise ConfigError(
             f"{path}: unknown field(s): {', '.join(unknown)} "
@@ -154,10 +184,8 @@ def parse_config(data, path: Path) -> Config:
                 raise ConfigError(f"{path}: manuscripts[{i}]: 'tex' and 'bib' must be non-empty strings")
             manuscripts.append(Manuscript(tex=root / item["tex"], bib=root / item["bib"]))
 
-    key_pattern = data.get("key_pattern")
-    if key_pattern is not None:
-        if not isinstance(key_pattern, str) or not key_pattern:
-            raise ConfigError(f"{path}: 'key_pattern' must be a non-empty string")
+    checks, obsolete_checks = _checks(path, data.get("checks"))
+    obsolete = [f for f in OBSOLETE_FIELDS if f in data] + obsolete_checks
 
     guard_ref = data.get("guard_ref")
     if guard_ref is not None and (not isinstance(guard_ref, str) or not guard_ref):
@@ -173,11 +201,11 @@ def parse_config(data, path: Path) -> Config:
         root=root,
         path=path,
         manuscripts=tuple(manuscripts),
-        key_pattern=key_pattern,
-        checks=_checks(path, data.get("checks")),
+        checks=checks,
         guard_ref=guard_ref,
         sources=_string_list(path, "sources", data.get("sources")),
         timeout=float(timeout),
+        obsolete=tuple(obsolete),
         raw=data,
     )
 
@@ -395,12 +423,33 @@ def detect(root: os.PathLike | str) -> dict:
     return proposal
 
 
+def _without_obsolete(raw: dict) -> tuple[dict, list[str]]:
+    """``raw`` without the obsolete fields and checks, and a report line for each thing dropped.
+    ``checks`` that held only obsolete checks is dropped too (it means "the default")."""
+    clean = dict(raw)
+    report = []
+    for name in OBSOLETE_FIELDS:
+        if name in clean:
+            del clean[name]
+            report.append(f"removed {name} (obsolete)")
+    checks = clean.get("checks")
+    if isinstance(checks, list) and any(c in OBSOLETE_CHECKS for c in checks):
+        kept = [c for c in checks if c not in OBSOLETE_CHECKS]
+        if kept:
+            clean["checks"] = kept
+            report.append(f"changed checks: {_dump(checks)} -> {_dump(kept)} (obsolete check removed)")
+        else:
+            del clean["checks"]
+            report.append(f"removed checks: {_dump(checks)} (only obsolete checks; the default applies)")
+    return clean, report
+
+
 def current(start: os.PathLike | str | None = None) -> dict:
     """The fields the existing ``.bib-curator.json`` contains (``{}`` without one)."""
     found = find_config(start)
     if found is None:
         return {}
-    return dict(load_config(found).raw)
+    return _without_obsolete(dict(load_config(found).raw))[0]
 
 
 def _read_raw(path: Path) -> dict:
@@ -429,9 +478,11 @@ def write_values(path: os.PathLike | str, values) -> list[str]:
     path = Path(path)
     if not isinstance(values, dict):
         raise ConfigError("the values must be a JSON object of the fields to set (null removes one)")
-    existing = _read_raw(path)
+    original = _read_raw(path)
+    # The obsolete entries of the file (and of ``values``) are dropped before anything is merged.
+    existing, report = _without_obsolete(original)
+    values = _without_obsolete(values)[0]
     merged = dict(existing)
-    report = []
     for name in sorted(values, key=_field_order):
         new = values[name]
         if new is None:
@@ -453,7 +504,7 @@ def write_values(path: os.PathLike | str, values) -> list[str]:
     for name in sorted((k for k in merged if k not in ordered), key=_field_order):
         ordered[name] = merged[name]
     parse_config(ordered, path.resolve())  # refuses an invalid result before touching the file
-    if path.is_file() and ordered == existing and list(ordered) == list(existing):
+    if path.is_file() and ordered == original and list(ordered) == list(original):
         return report
     _write_atomically(path, json.dumps(ordered, indent=2, ensure_ascii=False) + "\n")
     return report

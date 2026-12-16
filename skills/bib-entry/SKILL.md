@@ -22,8 +22,8 @@ rare edit it cannot make.
 - **Key pattern.** Keys are `LastnameYearFirstwordLastword`: the first author's
   family name, the year, and the first and last significant words of the title,
   in ASCII CamelCase (for example `Colombo2025LegisSearchModels`). When a
-  different work already has that key, a suffix `a`, `b`, ... is added. A
-  project may set its own pattern in `key_pattern` of `.bib-curator.json`.
+  different work already has that key, a suffix `a`, `b`, ... is added. This
+  is for the entries `add` creates: existing keys are never changed to match it.
 - **The appended block.** New entries go at the end of the `.bib`, after
   everything already there, each under one comment line:
 
@@ -48,8 +48,7 @@ rare edit it cannot make.
   or punctuation of a title to "tidy" it; protect words that must keep their
   case with braces only if the user asks.
 - **Report, do not fix silently.** `verify` reports mismatches (wrong author
-  order, title, venue, year, a link that does not resolve, a key off the
-  pattern); which side is right is the user's decision. Propose the change and
+  order, title, venue, year, a link that does not resolve); which side is right is the user's decision. Propose the change and
   apply it only when asked.
 - Do not reorder entries and do not reformat parts of the file you were not
   asked to touch.

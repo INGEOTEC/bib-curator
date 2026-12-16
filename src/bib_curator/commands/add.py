@@ -8,8 +8,10 @@ For each one:
 1. the metadata is fetched from CrossRef (DOI) or arXiv (arXiv id) and turned
    into a BibTeX entry (see :mod:`bib_curator.entry_builder` for the type
    mapping); titles keep the source's spelling;
-2. the key follows ``LastnameYearFirstwordLastword`` (the ``key-names``
-   rule), with a suffix ``a``, ``b``, ... when a different work already has it;
+2. the key is ``LastnameYearFirstwordLastword`` (first author's family name,
+   year, first and last significant words of the title; see
+   :func:`bib_curator.entry_builder.expected_key`), with a suffix ``a``, ``b``,
+   ... when a different work already has it;
 3. a duplicate is refused: the same DOI or arXiv id already in the ``.bib``,
    or the same key for the same work;
 4. the entry is checked like ``verify-metadata`` (against the record it was

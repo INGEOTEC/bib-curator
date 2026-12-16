@@ -17,8 +17,10 @@ arXiv                                  ``misc`` with ``eprint``,
 =====================================  ==================================
 
 Titles keep the source's spelling; only HTML tags are removed and LaTeX's
-special characters escaped. The key follows the ``key-names`` rule
-(``LastnameYearFirstwordLastword``); on a collision with a different work a
+special characters escaped. The key is ``LastnameYearFirstwordLastword``: the
+first author's family name, the year, and the first and last significant words
+of the title (stop words such as *a*, *the*, *of* skipped), in ASCII CamelCase,
+e.g. ``Colombo2025LegisSearchModels``; on a collision with a different work a
 suffix ``a``, ``b``, ... is added.
 """
 
@@ -28,9 +30,14 @@ import html
 import re
 import string
 
-from . import abstract_text
-from .commands.key_names import expected_key
+from . import abstract_text, bib, titles
 from .sources import Record
+
+STOP_WORDS = frozenset(
+    """a an the of for and or nor but in on at to from by with without via into onto over under
+    about as is are be its it this that these those than vs versus de del la las el los en y o
+    le les des du et un une der die das und""".split()
+)
 
 TYPE_MAP = {
     "journal-article": "article",
@@ -89,9 +96,29 @@ def entry_from_record(record: Record) -> dict:
     return entry
 
 
+def _camel(word: str) -> str:
+    return word[:1].upper() + word[1:]
+
+
+def expected_key(entry: dict) -> str:
+    """The ``LastnameYearFirstwordLastword`` key of an entry."""
+    families = bib.family_names(entry)
+    family = families[0] if families else ""
+    last = "".join(_camel(w) for w in titles.words(family))
+    year = bib.year_of(entry)
+    # key_words keeps hyphenated/dotted words whole (LEGAL-BERT -> LEGALBERT,
+    # 1.0 -> 10); review fix-1, found on a real project after the fact.
+    significant = [w for w in titles.key_words(entry.get("title")) if w.lower() not in STOP_WORDS]
+    if not significant:
+        significant = titles.key_words(entry.get("title"))
+    picked = significant[:1] + (significant[-1:] if len(significant) > 1 else [])
+    return last + (str(year) if year else "") + "".join(_camel(w) for w in picked)
+
+
 def assign_key(entry: dict, existing_keys) -> str:
-    """Set and return the entry's key: the ``key-names`` rule, plus a suffix
-    ``a``, ``b``, ... when that key is already taken (by a different work)."""
+    """Set and return the entry's key: ``LastnameYearFirstwordLastword`` (see
+    :func:`expected_key`), plus a suffix ``a``, ``b``, ... when that key is
+    already taken (by a different work)."""
     taken = {k.lower() for k in existing_keys}
     base = expected_key(entry) or "Entry"
     key = base

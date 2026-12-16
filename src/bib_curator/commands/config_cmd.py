@@ -4,10 +4,11 @@ Actions:
 
 - ``detect``: print a JSON proposal of ``.bib-curator.json`` for the project
   (manuscripts, unresolved references, unreferenced .bib files, guard_ref, checks);
-- ``current``: the fields the existing file contains (``{}`` without one);
+- ``current``: the fields the existing file contains (``{}`` without one), without
+  the obsolete ones (``key_pattern``, the ``key-names`` check);
 - ``write --values-file FILE``: merge the JSON object in FILE over the file
   (``null`` removes a field; fields not given stay as they are), validated and
-  written atomically; prints one line per change;
+  written atomically; prints one line per change (obsolete entries are removed);
 - ``check``: exit 0 when the file is valid and its manuscripts' files exist,
   exit 2 with a message otherwise;
 - ``show``: the effective configuration, defaults included;
@@ -67,7 +68,6 @@ def _show() -> dict:
         "file": str(loaded.path) if loaded.path else None,
         "manuscripts": [{"tex": _relative(m.tex, loaded.root), "bib": _relative(m.bib, loaded.root)}
                         for m in loaded.manuscripts],
-        "key_pattern": loaded.key_pattern,
         "checks": list(loaded.checks if loaded.checks is not None else KNOWN_CHECKS),
         "guard_ref": loaded.guard_ref,
         "sources": list(loaded.sources) if loaded.sources is not None else None,
@@ -93,6 +93,10 @@ def run(args) -> int:
               file=sys.stderr)
         return 2
     here = Path(os.getcwd()).resolve()
+    if action in ("show", "check", "current"):
+        found = cfg.find_config(here)
+        if found is not None:
+            cfg.warn_obsolete(cfg.load_config(found))
     if action == "detect":
         print(json.dumps(cfg.detect(cfg.project_root(here)), indent=2, ensure_ascii=False))
     elif action == "current":
