@@ -5,6 +5,8 @@
   "effort": "high",
   "copilot_model": "claude-sonnet-5.5",
   "copilot_effort": "high",
+  "opencode_model": "claude-agent/sonnet",
+  "opencode_effort": "high",
   "tracker": "github",
   "landing": "pull_request",
   "notes_marker": "\\COMMENT{"
