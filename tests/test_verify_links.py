@@ -94,4 +94,4 @@ def test_uses_configuration(tmp_path, web, monkeypatch, capsys):
 def test_no_files_and_no_config_is_usage_error(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["verify-links"]) == 2
-    assert ".bib-curator.json" in capsys.readouterr().err
+    assert "run /bib-curator:init" in capsys.readouterr().err

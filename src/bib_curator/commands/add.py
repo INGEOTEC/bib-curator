@@ -100,7 +100,7 @@ def target_bib(args, config):
     if len(bibs) == 1:
         return bibs[0]
     if not bibs:
-        raise UsageError("give --bib, or list the manuscript in .bib-curator.json")
+        raise UsageError(_common.NOT_CONFIGURED)
     raise UsageError(f"several .bib files in .bib-curator.json ({', '.join(bibs)}); choose one with --bib")
 
 

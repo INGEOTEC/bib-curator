@@ -8,6 +8,13 @@ from .. import UsageError
 from ..config import Config, Manuscript, load_config
 
 
+NOT_CONFIGURED = (
+    "bib-curator is not configured for this project: run /bib-curator:init in your agent, "
+    "or 'bib-curator config detect' to see what it would propose "
+    "(or pass the .tex and .bib explicitly)"
+)
+
+
 def add_files(parser, tex: bool = True) -> None:
     """Optional positional ``[tex_file] bib_file``; without them, the manuscripts
     of ``.bib-curator.json`` are used."""
@@ -35,8 +42,7 @@ def manuscripts(args, config: Config, tex: bool = True) -> list[Manuscript]:
     if bib_file:
         return [Manuscript(tex=Path(tex_file) if tex_file else None, bib=Path(bib_file))]
     if not config.manuscripts:
-        what = "a .tex and a .bib" if tex else "a .bib"
-        raise UsageError(f"give {what}, or list the manuscripts in .bib-curator.json")
+        raise UsageError(NOT_CONFIGURED)
     return list(config.manuscripts)
 
 

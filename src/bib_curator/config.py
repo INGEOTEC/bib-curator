@@ -22,6 +22,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -201,3 +203,270 @@ def load_config(path: os.PathLike | str | None = None, start: os.PathLike | str 
     except json.JSONDecodeError as exc:
         raise ConfigError(f"{path}: invalid JSON: {exc}") from None
     return parse_config(data, path.resolve())
+
+
+# ---------------------------------------------------------------------------
+# ``bib-curator config``: what ``/bib-curator:init`` is built on.
+# ---------------------------------------------------------------------------
+
+NOT_CONFIGURED_HINT = "Run /bib-curator:init."
+
+
+def project_root(start: os.PathLike | str | None = None) -> Path:
+    """The directory of the nearest ``.bib-curator.json``, else ``start`` (the working directory)."""
+    found = find_config(start)
+    if found is not None:
+        return found.parent
+    return Path(start if start is not None else os.getcwd()).resolve()
+
+
+def _git(root: Path, *args: str) -> tuple[int, str]:
+    """``(exit code, stdout)`` of a git command run in ``root``; ``(127, "")`` without git."""
+    try:
+        done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return 127, ""
+    return done.returncode, done.stdout
+
+
+def _project_files(root: Path, suffix: str) -> list[str]:
+    """Files under ``root`` ending in ``suffix``, as forward-slash relative paths: the ones git
+    tracks, else (no git, or not a repository) a walk that skips hidden directories."""
+    code, out = _git(root, "ls-files", "-z")
+    if code == 0:
+        names = [n for n in out.split("\0") if n.endswith(suffix) and (root / n).is_file()]
+        return sorted(names)
+    names = []
+    for here, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in files:
+            if name.endswith(suffix):
+                names.append(Path(here, name).relative_to(root).as_posix())
+    return sorted(names)
+
+
+_COMMENT_RE = re.compile(r"(?<!\\)%.*")
+_DOCUMENTCLASS_RE = re.compile(r"\\documentclass\b")
+_BIB_REFERENCE_RE = re.compile(r"\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^}]*)\}")
+
+
+def _uncommented(text: str) -> str:
+    return "\n".join(_COMMENT_RE.sub("", line) for line in text.split("\n"))
+
+
+def _bib_references(tex_text: str) -> list[str]:
+    """The names in every uncommented ``\\bibliography{a,b}`` / ``\\addbibresource{x.bib}``."""
+    names = []
+    for match in _BIB_REFERENCE_RE.finditer(_uncommented(tex_text)):
+        for name in match.group(1).split(","):
+            name = name.strip()
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
+def _resolve_bib(root: Path, tex: str, reference: str) -> str | None:
+    """The ``.bib`` a reference names, relative to ``root``: looked for from the project root
+    first (Overleaf compiles from it), then from the ``.tex``'s directory."""
+    name = reference if reference.endswith(".bib") else reference + ".bib"
+    for base in (root, (root / tex).parent):
+        candidate = base / name
+        if candidate.is_file():
+            try:
+                return candidate.resolve().relative_to(root.resolve()).as_posix()
+            except ValueError:
+                return candidate.as_posix()
+    return None
+
+
+def guard_ref_proposal(root: Path) -> str | None:
+    """``origin/<branch>`` that ``origin/HEAD`` points to, else ``origin/<current branch>``
+    when there is an origin, else ``None``."""
+    code, out = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
+    if code == 0 and out.strip():
+        return out.strip()
+    code, out = _git(root, "remote")
+    if code != 0 or "origin" not in out.split():
+        return None
+    code, out = _git(root, "symbolic-ref", "-q", "--short", "HEAD")
+    if code == 0 and out.strip():
+        return f"origin/{out.strip()}"
+    return None
+
+
+def detect(root: os.PathLike | str) -> dict:
+    """A proposal of ``.bib-curator.json`` for the project at ``root`` (nothing is written)."""
+    root = Path(root).resolve()
+    manuscripts, unresolved, referenced = [], [], set()
+    for tex in _project_files(root, ".tex"):
+        try:
+            text = (root / tex).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if not _DOCUMENTCLASS_RE.search(_uncommented(text)):
+            continue
+        for reference in _bib_references(text):
+            bib = _resolve_bib(root, tex, reference)
+            if bib is None:
+                unresolved.append({"tex": tex, "reference": reference})
+            else:
+                manuscripts.append({"tex": tex, "bib": bib})
+                referenced.add(bib)
+    manuscripts.sort(key=lambda m: (m["tex"], m["bib"]))
+    unresolved.sort(key=lambda m: (m["tex"], m["reference"]))
+    return {
+        "manuscripts": manuscripts,
+        "unresolved": unresolved,
+        "unreferenced_bibs": sorted(set(_project_files(root, ".bib")) - referenced),
+        "guard_ref": guard_ref_proposal(root),
+        "checks": list(KNOWN_CHECKS),
+    }
+
+
+def current(start: os.PathLike | str | None = None) -> dict:
+    """The fields the existing ``.bib-curator.json`` contains (``{}`` without one)."""
+    found = find_config(start)
+    if found is None:
+        return {}
+    return dict(load_config(found).raw)
+
+
+def _read_raw(path: Path) -> dict:
+    """The decoded JSON object of ``path`` (``{}`` if it does not exist), key order kept."""
+    if not path.is_file():
+        return {}
+    return dict(load_config(path).raw)
+
+
+def _dump(value) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _field_order(name: str) -> tuple[int, str]:
+    return (FIELDS.index(name), name) if name in FIELDS else (len(FIELDS), name)
+
+
+def write_values(path: os.PathLike | str, values) -> list[str]:
+    """Merge the JSON object ``values`` over the file at ``path`` (created when missing).
+
+    A field given as ``None`` is removed; fields not given stay as they are. The merged
+    result is validated with :func:`parse_config` before anything is touched, and written
+    atomically. Returns one line per field given: ``added``, ``changed``, ``removed`` or
+    ``unchanged``. Raises :class:`ConfigError`, leaving the file as it was.
+    """
+    path = Path(path)
+    if not isinstance(values, dict):
+        raise ConfigError("the values must be a JSON object of the fields to set (null removes one)")
+    existing = _read_raw(path)
+    merged = dict(existing)
+    report = []
+    for name in sorted(values, key=_field_order):
+        new = values[name]
+        if new is None:
+            if name in merged:
+                report.append(f"removed {name}")
+                del merged[name]
+            else:
+                report.append(f"unchanged {name}")
+        elif name not in merged:
+            report.append(f"added {name}: {_dump(new)}")
+            merged[name] = new
+        elif merged[name] == new and type(merged[name]) is type(new):
+            report.append(f"unchanged {name}")
+        else:
+            report.append(f"changed {name}: {_dump(merged[name])} -> {_dump(new)}")
+            merged[name] = new
+    # New fields go at the end, in the order of FIELDS; the existing ones keep theirs.
+    ordered = {k: merged[k] for k in existing if k in merged}
+    for name in sorted((k for k in merged if k not in ordered), key=_field_order):
+        ordered[name] = merged[name]
+    parse_config(ordered, path.resolve())  # refuses an invalid result before touching the file
+    if path.is_file() and ordered == existing and list(ordered) == list(existing):
+        return report
+    _write_atomically(path, json.dumps(ordered, indent=2, ensure_ascii=False) + "\n")
+    return report
+
+
+def _write_atomically(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        mode = path.stat().st_mode & 0o777
+    except OSError:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
+    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def check(start: os.PathLike | str | None = None) -> Path:
+    """The nearest ``.bib-curator.json`` when it is valid, lists at least one manuscript and
+    every listed file exists. Raises :class:`ConfigError` otherwise."""
+    here = Path(start if start is not None else os.getcwd()).resolve()
+    found = find_config(here)
+    if found is None:
+        raise ConfigError(
+            f"bib-curator is not configured for this project (no {CONFIG_FILENAME} in {here} or its "
+            f"parents). {NOT_CONFIGURED_HINT}"
+        )
+    loaded = load_config(found)
+    if not loaded.manuscripts:
+        raise ConfigError(f"{found}: no manuscripts listed. {NOT_CONFIGURED_HINT}")
+    missing = []
+    for manuscript in loaded.manuscripts:
+        for file in (manuscript.tex, manuscript.bib):
+            if not file.is_file():
+                shown = file.relative_to(loaded.root).as_posix() if file.is_relative_to(loaded.root) else str(file)
+                if shown not in missing:
+                    missing.append(shown)
+    if missing:
+        raise ConfigError(
+            f"{found}: file(s) listed in 'manuscripts' do not exist: {', '.join(missing)}. "
+            f"Fix them or run /bib-curator:init again."
+        )
+    return found
+
+
+def tracking(path: str, root: os.PathLike | str) -> str:
+    """``versioned`` (tracked by git), ``ignored`` (git ignores it) or ``untracked``."""
+    root = Path(root)
+    if _git(root, "ls-files", "--error-unmatch", "--", path)[0] == 0:
+        return "versioned"
+    if _git(root, "check-ignore", "-q", "--", path)[0] == 0:
+        return "ignored"
+    return "untracked"
+
+
+def exclude(path: str, root: os.PathLike | str) -> str:
+    """Add ``path`` to ``.git/info/exclude`` (once). Refuses a path git already tracks."""
+    root = Path(root)
+    code, out = _git(root, "rev-parse", "--git-path", "info/exclude")
+    if code != 0 or not out.strip():
+        raise ConfigError(f"{root} is not in a git repository: there is no .git/info/exclude to write to")
+    if tracking(path, root) == "versioned":
+        raise ConfigError(
+            f"{path} is already versioned, so excluding it would do nothing: "
+            f"'git rm --cached {path}' is how a versioned file becomes an ignored one"
+        )
+    target = Path(out.strip())
+    if not target.is_absolute():
+        target = root / target
+    lines = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
+    if path in (line.strip() for line in lines):
+        return f"{path} is already in {target}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = target.read_text(encoding="utf-8") if target.is_file() else ""
+    if text and not text.endswith("\n"):
+        text += "\n"
+    target.write_text(text + path + "\n", encoding="utf-8")
+    return f"added {path} to {target}"

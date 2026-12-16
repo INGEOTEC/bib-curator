@@ -6,7 +6,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "opencode_commands.py"
-NAMES = ["abstracts", "add", "find", "prune", "verify"]
+NAMES = ["abstracts", "add", "find", "init", "prune", "verify"]
 PREAMBLE = (ROOT / "scripts" / "prompts" / "opencode-preamble.md").read_text().strip()
 
 
@@ -26,10 +26,11 @@ def test_root_substituted_and_preamble_present():
     for command in listing():
         body = command["body"]
         assert "${CLAUDE_PLUGIN_ROOT}" not in body
-        assert 'uvx --from "/opt/plugins/bib-curator" bib-curator ' + command["name"] in body
+        assert 'uvx --from "/opt/plugins/bib-curator" bib-curator ' + command["name"] in body or command["name"] == "init"
+        assert 'uvx --from "/opt/plugins/bib-curator" bib-curator config ' in body
         assert body.startswith(PREAMBLE)
         assert "/bib-curator/<name>" in body and "`question`" in body
-        assert "$ARGUMENTS" in body
+        assert "$ARGUMENTS" in body or command["name"] == "init"
         assert "---" not in body.split("\n")[0]
         assert command["description"] and not command["description"].startswith("description:")
 
@@ -55,3 +56,11 @@ def test_bad_directory(tmp_path):
     done = subprocess.run([sys.executable, str(SCRIPT), "list", "--root", "/r", str(tmp_path)],
                           capture_output=True, text=True, timeout=30)
     assert done.returncode == 1 and "no frontmatter" in done.stderr
+
+
+def test_init_is_listed_and_gates_come_first():
+    by_name = {c["name"]: c["body"] for c in listing("/r")}
+    assert "init" in by_name
+    check = 'uvx --from "/r" bib-curator config check'
+    for name in ("abstracts", "add", "find", "prune", "verify"):
+        assert by_name[name].index(check) < by_name[name].index(f'bib-curator {name} $ARGUMENTS'), name

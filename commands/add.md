@@ -6,7 +6,18 @@ allowed-tools: Bash, Read
 
 Add references to the project's `.bib` with bib-curator.
 
-First read the rules for entries, and follow them:
+First, check that the project is configured. This is the first step, before
+anything else (including reading any file):
+
+```bash
+uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check
+```
+
+If it fails, repeat its message to the user, tell them to run
+`/bib-curator:init`, and **stop**: run nothing else, do not suggest passing
+files, and do not create `.bib-curator.json` yourself.
+
+Then read the rules for entries, and follow them:
 
 ```bash
 cat "${CLAUDE_PLUGIN_ROOT}/skills/bib-entry/SKILL.md"

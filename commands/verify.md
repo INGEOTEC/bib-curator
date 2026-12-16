@@ -6,7 +6,18 @@ allowed-tools: Bash, Read
 
 Verify the project's bibliography with bib-curator.
 
-First read the rules for entries, so that any fix you propose follows them:
+First, check that the project is configured. This is the first step, before
+anything else (including reading any file):
+
+```bash
+uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check
+```
+
+If it fails, repeat its message to the user, tell them to run
+`/bib-curator:init`, and **stop**: run nothing else, do not suggest passing
+files, and do not create `.bib-curator.json` yourself.
+
+Then read the rules for entries, so that any fix you propose follows them:
 
 ```bash
 cat "${CLAUDE_PLUGIN_ROOT}/skills/bib-entry/SKILL.md"
@@ -21,8 +32,8 @@ uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator verify $ARGUMENTS
 Without arguments it checks every manuscript listed in `.bib-curator.json`
 (`manuscripts`), running the checks enabled there (`checks`; by default
 `verify-links`, `verify-metadata`, `key-names`, `cite-order` and `guard`). If it
-says there is nothing to check, tell the user to give a `.tex` and a `.bib`, or
-to create `.bib-curator.json` with their `manuscripts`.
+says the project is not configured, tell the user to run `/bib-curator:init`
+and stop.
 
 Report the result: one line per check (passed or failed) and, for each failure,
 the offending entries exactly as the CLI printed them (key, field, ours vs the
