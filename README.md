@@ -1,7 +1,8 @@
 # bib-curator
 
 A plugin that curates the bibliography of a LaTeX manuscript through the whole
-life of a reference:
+life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
+(`.qmd`, `.md`, `.markdown`, `.Rmd`, with `@key` citations against a `.bib`):
 
 - **find** references by topic (OpenAlex, Semantic Scholar, arXiv);
 - **add** an entry from its DOI or arXiv identifier, verified against its
@@ -173,16 +174,39 @@ configure a project without an agent):
 | `verify-links [tex bib]` | Every cited entry has a `doi` (checked at doi.org, without following the redirect) or `url` that resolves. |
 | `verify-metadata [tex bib]` | Title, authors in order, venue and year of cited entries match CrossRef or arXiv. |
 | `key-names [bib] [--pattern RE]` | Keys follow `LastnameYearFirstwordLastword` (or `key_pattern`); prints the expected key. |
-| `cite-order tex bib` | The keys of each `\citep`/`\citet` are in chronological order. |
+| `cite-order tex bib` | The keys of each `\citep`/`\citet` (in a `.qmd`/`.md`, of each `[@a; @b]`) are in chronological order. |
 | `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
 | `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |
-| `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries. |
+| `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries (with `nocite: @*` in a `.qmd`/`.md`, all of them). |
 | `references DOCUMENT [--json]` | Offline. Finds the `References` section of a markdown or text document and splits it into entries (inferring the numbers a PDF conversion lost, joining entries it split), with each one's DOI, arXiv id, URL, year, family names, title and venue. Needs no configuration. |
 | `review DOCUMENT [--out BIB] [--overwrite] [--no-abstracts] [--json] [--timeout S]` | Finds every reference of a plain-text bibliography, checks its link and compares what the document says with the source, writes a `.bib` and reports (see below). Needs no configuration. |
 | `config ACTION` | Detects, writes and checks `.bib-curator.json` (see above). |
 | `keys set\|list\|unset\|path` | Manages your API keys (see below). |
 
 Every check only reports; nothing is fixed behind your back.
+
+### Pandoc and Quarto documents
+
+Wherever a command takes the document (`verify-links`, `verify-metadata`,
+`cite-order`, `prune`), a file ending in `.qmd`, `.md`, `.markdown` or `.Rmd`
+(any case) is read with Pandoc's citation syntax; any other extension is LaTeX,
+as before. It finds `[@key]`, groups such as `[@a; @b]`, prefixes and locators
+(`[see @key, p. 3]`), author suppression (`[-@key]`), narrative citations
+(`@key says`, `(@key)`) and `@{key}`; a trailing `.`, `,` or `;` is not part of
+the key. The keys of `nocite` in the YAML front matter count as cited, and
+`nocite: @*` means every entry of the `.bib`. It does **not** count as
+citations:
+
+- Quarto cross-references, whose prefix is `sec`, `fig`, `tbl`, `eq`, `lst`,
+  `thm`, `lem`, `cor`, `prp`, `cnj`, `def`, `exm`, `exr`, `sol`, `rem` or `alg`
+  (`@sec-intro`, `@fig-plot`);
+- code: fenced blocks (including `{python}` and `{r}` chunks) and inline code;
+- math (`$...$`, `$$...$$`), HTML comments and e-mail addresses.
+
+`cite-order` checks each bracketed group of two or more keys like a
+`\citep{a,b}`; narrative citations are not groups. This is static text
+analysis: nothing is rendered and no chunk is run. (A document whose
+bibliography is *plain text* is a different case: see `review` below.)
 
 ## Reviewing a manuscript with a plain-text bibliography
 

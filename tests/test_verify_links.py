@@ -95,3 +95,29 @@ def test_no_files_and_no_config_is_usage_error(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["verify-links"]) == 2
     assert "run /bib-curator:init" in capsys.readouterr().err
+
+
+def test_verify_links_on_a_quarto_document(fixtures, web, capsys):
+    web({})  # nothing is requested: the fixture's entries have no identifier
+    quarto = fixtures / "quarto"
+    assert main(["verify-links", str(quarto / "chapter.qmd"), str(quarto / "refs.bib")]) == 1
+    out = capsys.readouterr().out
+    listed = [line.split()[1] for line in out.splitlines() if line.startswith("BAD")]
+    assert sorted(listed) == sorted(
+        [
+            "nocitedA", "nocitedB", "hanna2018universal", "mullainathan2017machine",
+            "hoerl1970ridge", "athey2016recursive", "wager2018estimation", "smith:2020",
+            "doe.2019", "suppressed2001", "braced_key", "endkey", "commakey", "semikey",
+            "afterprice",
+        ]
+    )
+    assert "neverCited" not in out and "sec-intro" not in out
+    assert "15 cited entries" in out
+
+
+def test_verify_links_quarto_checks_the_cited_keys(tmp_path, web, capsys):
+    (tmp_path / "a.qmd").write_text("Cited [@A] and @sec-x and `@code`.\n")
+    (tmp_path / "a.bib").write_text("@article{A, doi = {10.1/x}}\n@article{B, doi = {10.1/y}}\n")
+    opener = web({"HEAD https://doi.org/10.1/x": 302})
+    assert main(["verify-links", str(tmp_path / "a.qmd"), str(tmp_path / "a.bib")]) == 0
+    assert [u for _, u, _ in opener.requests] == ["https://doi.org/10.1/x"]

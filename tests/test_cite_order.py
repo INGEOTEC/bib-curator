@@ -40,3 +40,21 @@ def test_wrong_arguments_exit_2():
     with pytest.raises(SystemExit) as info:
         main(["cite-order", "only.tex"])
     assert info.value.code == 2
+
+
+def test_cite_order_on_a_quarto_document(fixtures, capsys):
+    assert main(["cite-order", str(fixtures / "quarto" / "chapter.qmd"), str(fixtures / "quarto" / "refs.bib")]) == 1
+    out = capsys.readouterr().out
+    # Only the group out of order, with its line; neither the group in order
+    # (lines 17-18), the narrative citations nor the single keys.
+    assert out == (
+        "line 21: [('wager2018estimation', 2018), ('hoerl1970ridge', 1970), ('doe.2019', 2019)]\n"
+        "citations out of chronological order: 1\n"
+    )
+
+
+def test_cite_order_quarto_in_order_exit_0(tmp_path, capsys):
+    (tmp_path / "a.md").write_text("Narrative @b then @a. Group [@a; @b].\n")
+    (tmp_path / "a.bib").write_text("@article{a, year = {2000}}\n@article{b, year = {2010}}\n")
+    assert main(["cite-order", str(tmp_path / "a.md"), str(tmp_path / "a.bib")]) == 0
+    assert capsys.readouterr().out == "citations out of chronological order: 0\n"

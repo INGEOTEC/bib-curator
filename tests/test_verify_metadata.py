@@ -230,3 +230,13 @@ def test_findings_are_printed_on_one_line(tmp_path, web, capsys):
          b'{"message": {"DOI": "10.1/x", "title": ["Leading\\n   <scp>AI</scp>\\n   Tools"]}}'})
     assert main(["verify-metadata", str(tmp_path / "a.tex"), str(tmp_path / "a.bib")]) == 1
     assert "    CrossRef: Leading <scp>AI</scp> Tools\n" in capsys.readouterr().out
+
+
+def test_verify_metadata_on_a_quarto_document(tmp_path, web, capsys):
+    (tmp_path / "a.qmd").write_text("Cited [@A; @C] and @sec-x, `@code`.\n")
+    (tmp_path / "a.bib").write_text("@article{A, title = {t}}\n@article{B, title = {t}}\n@article{C, title = {t}}\n")
+    web({})
+    assert main(["verify-metadata", str(tmp_path / "a.qmd"), str(tmp_path / "a.bib")]) == 0
+    out = capsys.readouterr().out
+    assert "skipped  A" in out and "skipped  C" in out and "skipped  B" not in out
+    assert "2 cited entries" in out

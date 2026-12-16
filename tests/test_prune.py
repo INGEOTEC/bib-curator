@@ -68,3 +68,54 @@ def test_prune_bad_order_is_usage_error(capsys):
     with pytest.raises(SystemExit) as info:
         main(["prune", "--order", "random", "a.tex", "b.bib", "c.bib"])
     assert info.value.code == 2
+
+
+def quarto_keys(path):
+    from bib_curator import bib
+
+    return [entry["ID"] for entry in bib.load_bibliography(path).entries]
+
+
+def test_prune_a_quarto_document(fixtures, tmp_path, capsys):
+    output = tmp_path / "out.bib"
+    quarto = fixtures / "quarto"
+    assert main(["prune", str(quarto / "chapter.qmd"), str(quarto / "refs.bib"), str(output)]) == 0
+    captured = capsys.readouterr()
+    assert sorted(quarto_keys(output)) == sorted(
+        [
+            "nocitedA", "nocitedB", "hanna2018universal", "mullainathan2017machine",
+            "hoerl1970ridge", "athey2016recursive", "wager2018estimation", "smith:2020",
+            "doe.2019", "suppressed2001", "braced_key", "endkey", "commakey", "semikey",
+            "afterprice",
+        ]
+    )
+    assert "neverCited" not in output.read_text(encoding="utf-8")
+    assert captured.err == ""
+
+
+def test_prune_a_quarto_document_in_order_of_appearance(fixtures, tmp_path):
+    output = tmp_path / "out.bib"
+    quarto = fixtures / "quarto"
+    assert main(["prune", "--order", "appearance", str(quarto / "chapter.qmd"), str(quarto / "refs.bib"),
+                 str(output)]) == 0
+    assert quarto_keys(output)[:4] == ["nocitedA", "nocitedB", "hanna2018universal", "mullainathan2017machine"]
+
+
+def test_prune_nocite_star_keeps_the_whole_bib(fixtures, tmp_path, capsys):
+    quarto = fixtures / "quarto"
+    document = tmp_path / "a.qmd"
+    document.write_text("---\nnocite: |\n  @*\n---\n\nOnly [@hanna2018universal].\n", encoding="utf-8")
+    output = tmp_path / "out.bib"
+    assert main(["prune", str(document), str(quarto / "refs.bib"), str(output)]) == 0
+    captured = capsys.readouterr()
+    assert quarto_keys(output) == quarto_keys(quarto / "refs.bib")
+    assert "nocite: @*" in captured.err and "keeping every entry" in captured.err
+    assert "Entries written" in captured.out
+
+
+def test_prune_nocite_star_alone_does_not_warn_about_no_citations(tmp_path, capsys):
+    document = tmp_path / "a.md"
+    document.write_text("---\nnocite: '@*'\n---\n\nNothing else.\n", encoding="utf-8")
+    (tmp_path / "r.bib").write_text("@article{a, year = {2000}}\n")
+    assert main(["prune", str(document), str(tmp_path / "r.bib"), str(tmp_path / "o.bib")]) == 0
+    assert "no citations found" not in capsys.readouterr().err
