@@ -1,0 +1,9 @@
+---
+title: "Introduction"
+bibliography: ../other.bib
+---
+
+# Introduction {#sec-intro}
+
+This chapter has its own bibliography, so the project's does not apply.
+Out of order here [@own2019; @own2018], and one from the project's bib: @alpha2000.

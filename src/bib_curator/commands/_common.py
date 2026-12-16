@@ -17,9 +17,10 @@ NOT_CONFIGURED = (
 
 def add_files(parser, tex: bool = True) -> None:
     """Optional positional ``[tex_file] bib_file``; without them, the manuscripts
-    of ``.bib-curator.json`` are used."""
+    of ``.bib-curator.json`` are used. ``tex_file`` may be a ``.tex`` or a
+    Pandoc/Quarto document (``.qmd``, ``.md``, ``.markdown``, ``.Rmd``)."""
     if tex:
-        parser.add_argument("tex_file", nargs="?", help=".tex file with the citations "
+        parser.add_argument("tex_file", nargs="?", help=".tex, .qmd/.md or _quarto.yml with the citations "
                             "(default: every manuscript of .bib-curator.json)")
     parser.add_argument("bib_file", nargs="?", help=".bib file with the entries")
 

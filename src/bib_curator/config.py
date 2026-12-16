@@ -294,10 +294,78 @@ def guard_ref_proposal(root: Path) -> str | None:
     return None
 
 
+_DOCUMENT_SUFFIXES = (".qmd", ".md", ".markdown", ".Rmd")
+
+
+def _relative(root: Path, path: Path) -> str:
+    try:
+        return path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def _quarto_pairs(root: Path, manuscripts: list, unresolved: list, skipped: list) -> set[str]:
+    """Add the Quarto/Pandoc manuscripts of ``root`` to the lists; returns the ``.bib`` they use.
+
+    A ``_quarto.yml`` at the root is one manuscript for each ``.bib`` it names, plus one for each
+    of its documents that declares a ``bibliography:`` of its own. Without a project, every
+    ``.qmd``/``.md``/``.Rmd`` that declares one is a manuscript. Rendering output (``_book/``,
+    ``_site/``, ``_freeze/``, the ``output-dir``) and the ``_quarto-<profile>.yml`` profiles are
+    ignored.
+    """
+    from . import quarto
+
+    used: set[str] = set()
+
+    def add(tex: str, names: list[str], kind: str, document: str | None = None) -> None:
+        for name in names:
+            if not name.lower().endswith(".bib"):
+                skipped.append({"path": tex, "reason": f"bibliography {name} is not a BibTeX file"})
+                continue
+            bib = _resolve_bib(root, document or tex, name)
+            if bib is None:
+                unresolved.append({"tex": tex, "reference": name})
+            else:
+                manuscripts.append({"tex": tex, "bib": bib, "kind": kind})
+                used.add(bib)
+
+    project_file = quarto.find_project_file(root)
+    if project_file is not None:
+        tex = project_file.name
+        try:
+            project = quarto.load_project(project_file, strict=False)
+        except ConfigError as exc:
+            skipped.append({"path": tex, "reason": str(exc)})
+            return used
+        project_names = [p.as_posix() for p in project.bibliographies]
+        add(tex, project_names, "quarto-project")
+        for notebook in project.skipped:
+            skipped.append({"path": _relative(root, notebook), "reason": "notebooks are not read"})
+        for document in project.documents:
+            own = quarto.declared_bibliographies(document)
+            relative = _relative(root, document)
+            # a bibliography the project already has adds nothing
+            add(relative, [n for n in own if n not in project_names], "pandoc")
+        return used
+
+    for suffix in _DOCUMENT_SUFFIXES:
+        for relative in _project_files(root, suffix):
+            if any(part.startswith(("_", ".")) for part in relative.split("/")):
+                continue  # rendering output, partials and hidden directories
+            add(relative, quarto.declared_bibliographies(root / relative), "pandoc")
+    return used
+
+
 def detect(root: os.PathLike | str) -> dict:
-    """A proposal of ``.bib-curator.json`` for the project at ``root`` (nothing is written)."""
+    """A proposal of ``.bib-curator.json`` for the project at ``root`` (nothing is written).
+
+    Each manuscript carries a ``kind`` (``latex``, ``quarto-project`` or ``pandoc``) so that
+    ``/bib-curator:init`` can describe it. It exists only here: ``write`` is given ``tex`` and
+    ``bib`` alone, and ``parse_config`` refuses any other key. ``skipped`` lists what was set
+    aside (notebooks, an unreadable ``_quarto.yml``).
+    """
     root = Path(root).resolve()
-    manuscripts, unresolved, referenced = [], [], set()
+    manuscripts, unresolved, referenced, skipped = [], [], set(), []
     for tex in _project_files(root, ".tex"):
         try:
             text = (root / tex).read_text(encoding="utf-8", errors="replace")
@@ -310,17 +378,21 @@ def detect(root: os.PathLike | str) -> dict:
             if bib is None:
                 unresolved.append({"tex": tex, "reference": reference})
             else:
-                manuscripts.append({"tex": tex, "bib": bib})
+                manuscripts.append({"tex": tex, "bib": bib, "kind": "latex"})
                 referenced.add(bib)
+    referenced |= _quarto_pairs(root, manuscripts, unresolved, skipped)
     manuscripts.sort(key=lambda m: (m["tex"], m["bib"]))
     unresolved.sort(key=lambda m: (m["tex"], m["reference"]))
-    return {
+    proposal = {
         "manuscripts": manuscripts,
         "unresolved": unresolved,
         "unreferenced_bibs": sorted(set(_project_files(root, ".bib")) - referenced),
-        "guard_ref": guard_ref_proposal(root),
-        "checks": list(KNOWN_CHECKS),
     }
+    if skipped:
+        proposal["skipped"] = skipped
+    proposal["guard_ref"] = guard_ref_proposal(root)
+    proposal["checks"] = list(KNOWN_CHECKS)
+    return proposal
 
 
 def current(start: os.PathLike | str | None = None) -> dict:
@@ -434,6 +506,14 @@ def check(start: os.PathLike | str | None = None) -> Path:
             f"{found}: file(s) listed in 'manuscripts' do not exist: {', '.join(missing)}. "
             f"Fix them or run /bib-curator:init again."
         )
+    from . import quarto
+
+    for manuscript in loaded.manuscripts:
+        if quarto.is_project_file(manuscript.tex):
+            try:  # an invalid _quarto.yml, or a document it lists that does not exist
+                quarto.load_project(manuscript.tex)
+            except ConfigError as exc:
+                raise ConfigError(f"{found}: {exc}. Fix it or run /bib-curator:init again.") from None
     return found
 
 

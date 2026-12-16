@@ -1,0 +1,56 @@
+---
+title: "A synthetic chapter"
+author: "Nobody"
+nocite: |
+  @nocitedA, @nocitedB
+bibliography: refs.bib
+---
+
+# Introduction {#sec-intro}
+
+Machines learn from data [@hanna2018universal]. See @sec-methods and
+@fig-plot for the details, and @tbl-results for the numbers.
+
+Narrative citations such as @mullainathan2017machine appear in the middle
+of a sentence, and (@hoerl1970ridge) inside plain parentheses.
+
+Several works agree [@athey2016recursive; @wager2018estimation].
+Others agree too [see @athey2016recursive, p. 3; @wager2018estimation, chap. 2],
+and one has a locator [@smith:2020, chap. 2].
+
+This group is out of order [@wager2018estimation; @hoerl1970ridge; @doe.2019].
+
+Author suppression [-@suppressed2001] and braces @{braced_key} work; the
+sentence can end with @endkey. And with a comma @commakey, or @semikey; done.
+
+## Code and math that are not citations
+
+```{python}
+#| label: fig-plot
+import jax
+
+@jax.jit
+def f(T, w):
+    return T.T @ T @ w
+```
+
+~~~
+@tildefence is not a citation
+~~~
+
+Inline code `@inlinecode` and `{python} x @ y` stay out. Math $a @ b$ and
+$$
+X @ Y @mathkey
+$$
+stay out too, and so does an e-mail name@example.org or a URL
+https://example.org/@someuser.
+
+An escaped \@escaped is not a citation, and an equation @eq-ridge is a
+cross-reference, as are @lst-code, @thm-main and @alg-steps.
+
+<!-- A hidden citation @commented should not count [@hidden1; @hidden2] -->
+
+The price is $5 and then $10 [@afterprice].
+
+::: {#refs}
+:::

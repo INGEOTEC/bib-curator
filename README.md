@@ -1,7 +1,8 @@
 # bib-curator
 
 A plugin that curates the bibliography of a LaTeX manuscript through the whole
-life of a reference:
+life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
+(`.qmd`, `.md`, `.markdown`, `.Rmd`, with `@key` citations against a `.bib`):
 
 - **find** references by topic (OpenAlex, Semantic Scholar, arXiv);
 - **add** an entry from its DOI or arXiv identifier, verified against its
@@ -12,7 +13,10 @@ life of a reference:
   entry was deleted or renamed;
 - **enrich** entries with their abstracts (OpenAlex, arXiv, CrossRef,
   Semantic Scholar, CORE, Springer Nature, Elsevier);
-- **prune** the `.bib` to the entries actually cited.
+- **prune** the `.bib` to the entries actually cited;
+- **review** a document whose bibliography is plain text (a submission
+  converted from PDF, say): find every reference, verify it, and report the ones
+  that cannot be found.
 
 Everything is a Python command-line tool, `bib-curator`, with tests; the
 plugin's commands on each host are thin prompts around it. It runs in
@@ -34,9 +38,12 @@ and as an issue-pilot `test_command`.
    `.bib-curator.json` is versioned or kept out of git, and writes the file. It
    never commits or pushes it.
 3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
-   `/bib-curator:abstracts`, `/bib-curator:prune`.
+   `/bib-curator:abstracts`, `/bib-curator:prune`. To review a document with a
+   plain-text bibliography, `/bib-curator:review DOCUMENT` (it needs no
+   configuration).
 
-Until a project is configured, every one of those commands says so and points
+Until a project is configured, every one of those commands (all but `init` and
+`review`) says so and points
 at `/bib-curator:init`. The bare `bib-curator` command (a terminal, CI, an
 issue-pilot `test_command`) does not need a configuration: it takes the `.tex`
 and `.bib` as arguments.
@@ -45,7 +52,7 @@ and `.bib` as arguments.
 
 - [`uv`](https://docs.astral.sh/uv/) (the commands run the CLI with
   `uvx --from <plugin directory> bib-curator ...`; the first run downloads its
-  single dependency, `bibtexparser`, and caches it);
+  two dependencies, `bibtexparser` and `pyyaml`, and caches them);
 - `python3` (3.11 or newer for the CLI; the hook and the opencode renderer
   need only the standard library);
 - `git`, for `guard`.
@@ -64,7 +71,7 @@ terminal you typed in.
 ```
 
 The commands are `/bib-curator:find`, `/bib-curator:add`, `/bib-curator:verify`,
-`/bib-curator:abstracts` and `/bib-curator:prune`. The skill `bib-entry` holds
+`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`. The skill `bib-entry` holds
 the rules for changing a `.bib`.
 
 ### GitHub Copilot CLI
@@ -129,7 +136,9 @@ is optional:
 ```
 
 - `manuscripts`: the `.tex`/`.bib` pairs the checks run on when no files are
-  given (paths relative to the file);
+  given (paths relative to the file). The field is called `tex` even when it
+  points to a `.qmd`, an `.md` or a Quarto project's `_quarto.yml` (see
+  [Quarto projects](#quarto-projects));
 - `checks`: which checks `verify` runs (default: all five);
 - `key_pattern`: a regular expression keys must match in full (default: the
   `LastnameYearFirstwordLastword` rule);
@@ -149,7 +158,7 @@ configure a project without an agent):
 
 | Action | What it does |
 | --- | --- |
-| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Writes nothing. |
+| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Also proposes Quarto projects (`_quarto.yml` plus its `.bib`) and Pandoc documents whose front matter has a `bibliography:` (see [Quarto projects](#quarto-projects)). Each manuscript has a `kind` (`latex`, `quarto-project` or `pandoc`) that exists only in this output: `write` takes `tex` and `bib` alone and refuses anything else. `skipped` lists what was set aside (notebooks, an unreadable `_quarto.yml`). Writes nothing. |
 | `config current` | Prints the fields the existing file contains (`{}` without one). |
 | `config write --values-file FILE` | Merges the JSON object in FILE over the file (created in the working directory if there is none). `null` removes a field; fields not given stay as they are. The result is validated first and written atomically; one line per field: `added`, `changed`, `removed` or `unchanged`. Exit 2, file untouched, if the result is invalid. |
 | `config check` | Exit 0 with `ok: <path>` when the file is valid, lists at least one manuscript and every listed file exists. Exit 2 with a message otherwise (this is what every plugin command runs first). |
@@ -167,14 +176,134 @@ configure a project without an agent):
 | `verify-links [tex bib]` | Every cited entry has a `doi` (checked at doi.org, without following the redirect) or `url` that resolves. |
 | `verify-metadata [tex bib]` | Title, authors in order, venue and year of cited entries match CrossRef or arXiv. |
 | `key-names [bib] [--pattern RE]` | Keys follow `LastnameYearFirstwordLastword` (or `key_pattern`); prints the expected key. |
-| `cite-order tex bib` | The keys of each `\citep`/`\citet` are in chronological order. |
+| `cite-order tex bib` | The keys of each `\citep`/`\citet` (in a `.qmd`/`.md`, of each `[@a; @b]`) are in chronological order. |
 | `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
 | `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |
-| `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries. |
+| `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries (with `nocite: @*` in a `.qmd`/`.md`, all of them). |
+| `references DOCUMENT [--json]` | Offline. Finds the `References` section of a markdown or text document and splits it into entries (inferring the numbers a PDF conversion lost, joining entries it split), with each one's DOI, arXiv id, URL, year, family names, title and venue. Needs no configuration. |
+| `review DOCUMENT [--out BIB] [--overwrite] [--no-abstracts] [--json] [--timeout S]` | Finds every reference of a plain-text bibliography, checks its link and compares what the document says with the source, writes a `.bib` and reports (see below). Needs no configuration. |
 | `config ACTION` | Detects, writes and checks `.bib-curator.json` (see above). |
 | `keys set\|list\|unset\|path` | Manages your API keys (see below). |
 
 Every check only reports; nothing is fixed behind your back.
+
+### Pandoc and Quarto documents
+
+Wherever a command takes the document (`verify-links`, `verify-metadata`,
+`cite-order`, `prune`), a file ending in `.qmd`, `.md`, `.markdown` or `.Rmd`
+(any case) is read with Pandoc's citation syntax; any other extension is LaTeX,
+as before. It finds `[@key]`, groups such as `[@a; @b]`, prefixes and locators
+(`[see @key, p. 3]`), author suppression (`[-@key]`), narrative citations
+(`@key says`, `(@key)`) and `@{key}`; a trailing `.`, `,` or `;` is not part of
+the key. The keys of `nocite` in the YAML front matter count as cited, and
+`nocite: @*` means every entry of the `.bib`. It does **not** count as
+citations:
+
+- Quarto cross-references, whose prefix is `sec`, `fig`, `tbl`, `eq`, `lst`,
+  `thm`, `lem`, `cor`, `prp`, `cnj`, `def`, `exm`, `exr`, `sol`, `rem` or `alg`
+  (`@sec-intro`, `@fig-plot`);
+- code: fenced blocks (including `{python}` and `{r}` chunks) and inline code;
+- math (`$...$`, `$$...$$`), HTML comments and e-mail addresses.
+
+`cite-order` checks each bracketed group of two or more keys like a
+`\citep{a,b}`; narrative citations are not groups. This is static text
+analysis: nothing is rendered and no chunk is run. (A document whose
+bibliography is *plain text* is a different case: see `review` below.)
+
+### Quarto projects
+
+A Quarto book or website is one manuscript: `_quarto.yml` (or `_quarto.yaml`)
+plays the part of the `.tex`, and the commands read every document the project
+renders.
+
+```json
+{
+  "manuscripts": [{"tex": "_quarto.yml", "bib": "references.bib"}]
+}
+```
+
+```
+bib-curator cite-order _quarto.yml references.bib   # file:line: [...] for each group out of order
+bib-curator prune _quarto.yml references.bib out.bib # what the whole book cites
+bib-curator verify-links _quarto.yml references.bib  # each cited key once, however many chapters cite it
+```
+
+- **What `config detect` proposes.** With a `_quarto.yml` at the project root,
+  one pair `{"tex": "_quarto.yml", "bib": ...}` for each `.bib` of its top-level
+  `bibliography:` (a string or a list), plus one pair for each document of the
+  project whose own front matter declares a `bibliography:` (it replaces the
+  project's for that document). Without a project, each `.qmd`/`.md`/`.Rmd` that
+  declares one. `/bib-curator:init` recommends the project pair, not one pair per
+  chapter, so every link is checked once.
+- **Which documents.** A book's chapters and appendices (items can be paths,
+  `href`/`file` objects or parts `{part: ..., chapters: [...]}`). For a website
+  or any other project, `project.render` (globs and `!` exclusions included) or,
+  without it, every `.qmd`/`.md`/`.Rmd` except those under a directory or named
+  with a leading `_` or `.`, and the output directory (`output-dir`, `_book` or
+  `_site` by default).
+- **Which keys.** The union of what the documents *that use that `.bib`* cite, in
+  the order of the documents and of first appearance, with their `nocite`
+  (`nocite: @*` keeps the whole `.bib` in `prune`). A chapter with its own
+  `bibliography:` does not count for the project's `.bib`, but it does for its
+  own. A document that declares no bibliography anywhere counts for any `.bib`.
+- **What is not a citation.** The same as for any Pandoc document: Quarto
+  cross-references (`@sec-...`, `@fig-...`, `@tbl-...`, `@eq-...`), code, math,
+  comments and e-mail addresses.
+- **What is ignored.** The `_quarto-<profile>.yml` profiles (the main
+  `_quarto.yml` is used), rendering output (`_book/`, `_site/`, `_freeze/`) and
+  notebooks (`.ipynb`: listed under `skipped`, never read). Nothing is rendered
+  and no chunk is run.
+- **Errors.** `config check` (and so every plugin command) reports an invalid
+  `_quarto.yml` with its YAML error, and a listed document that does not exist.
+
+## Reviewing a manuscript with a plain-text bibliography
+
+`.tex` projects keep their references in a `.bib`. A manuscript you *receive*
+(to review it, say) usually arrives converted from PDF to markdown, with a
+numbered list of plain-text references. `bib-curator review` checks that list
+the way the plugin checks a `.bib`, and says which references **cannot be found**:
+
+```
+/bib-curator:review paper.md          # in your agent (/bib-curator/review in opencode)
+bib-curator references paper.md       # only parse the list, offline
+bib-curator review paper.md           # from a terminal
+```
+
+It needs no `.bib-curator.json` and does not change the document. For each
+reference:
+
+- with a **DOI**: CrossRef answers it. A DOI CrossRef does not know but another
+  agency registered (DataCite, Zenodo, ...) is `unverified-metadata`. A DOI nobody
+  knows is `not-found` ("DOI not registered") and is *not* searched by title: the
+  wrong DOI is the finding;
+- with an **arXiv id**: arXiv answers it;
+- with **neither**: a title search in CrossRef (`query.bibliographic`, with the
+  whole text of the reference), then OpenAlex, then arXiv. A candidate is accepted
+  only when its title is the same, its year is at most one year away and its first
+  family name matches; otherwise the reference is `not-found` and the report
+  shows the best rejected candidate and why it was rejected.
+
+What was found has its link checked (the DOI at doi.org, or the URL) and the
+metadata **as the manuscript wrote it** (family names, title, venue, year)
+compared with the source, like `verify-metadata`. Each reference ends as
+`verified`, `mismatch`, `broken-link`, `unverified-metadata`, `not-found` or
+`error` (a service that did not answer: the run goes on). The report lists the
+**Not found** references with their original text and what was tried.
+
+It writes `<document stem>.bib` next to the document (`--out` to choose; it
+refuses to overwrite a file unless `--overwrite`, before making any request):
+one entry per reference found, built from the source's record, each under a
+`% [N] <original text>` comment, with its abstract unless `--no-abstracts`. What
+was not found goes at the end as `% NOT FOUND [N] <original text>` comments,
+never as invented entries. Exit code: 0 when no reference is `not-found`,
+`mismatch`, `broken-link` or `error`; 1 otherwise; 2 on a usage error (no
+references section, the `.bib` exists). Citations in the body (`[1]`, `[5,6]`) are
+not checked.
+
+The `References`, `Bibliography`, `Literature Cited`, `Works Cited`,
+`Referencias`, `Bibliografía` or `Références` heading is found (the last one
+wins) and the section ends at the next heading, an image, a table or
+"Supporting Information".
 
 ## API keys
 

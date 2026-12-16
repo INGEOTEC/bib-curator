@@ -1,0 +1,9 @@
+---
+title: "Methods"
+nocite: |
+  @epsilon2005
+---
+
+# Methods {#sec-methods}
+
+Out of order [@delta2020; @beta2010]. Again @alpha2000 and @gamma2015.

@@ -1,0 +1,9 @@
+project:
+  type: website
+  render:
+    - index.qmd
+    - "posts/*.qmd"
+    - "!posts/draft.qmd"
+    - about.md
+
+bibliography: site.bib

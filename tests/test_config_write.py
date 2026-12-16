@@ -149,3 +149,16 @@ def test_cli_write_refusal_exits_2(tmp_path, monkeypatch, capsys):
     values.write_text("not json")
     assert main(["config", "write", "--values-file", str(values)]) == 2
     assert main(["config", "write", "--values-file", str(tmp_path / "missing.json")]) == 2
+
+
+def test_quarto_project_manuscript_is_written(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    write_values(path, {"manuscripts": [{"tex": "_quarto.yml", "bib": "references.bib"}]})
+    assert load_config(path).manuscripts[0].tex == tmp_path / "_quarto.yml"
+
+
+def test_kind_from_detect_is_refused(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    with pytest.raises(ConfigError, match="exactly 'tex' and 'bib'"):
+        write_values(path, {"manuscripts": [{"tex": "_quarto.yml", "bib": "r.bib", "kind": "quarto-project"}]})
+    assert not path.exists()

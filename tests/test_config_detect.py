@@ -12,8 +12,8 @@ ROOT_DOCS = ["MCPR2023", "Marked_manuscript", "arXiv-ES", "arXiv-letters-ES", "a
 
 
 def expected_pairs():
-    pairs = [{"tex": f"{name}.tex", "bib": MYBIB} for name in ROOT_DOCS]
-    pairs.append({"tex": "software/CompStats.tex", "bib": "software/CompStats.bib"})
+    pairs = [{"tex": f"{name}.tex", "bib": MYBIB, "kind": "latex"} for name in ROOT_DOCS]
+    pairs.append({"tex": "software/CompStats.tex", "bib": "software/CompStats.bib", "kind": "latex"})
     return sorted(pairs, key=lambda p: (p["tex"], p["bib"]))
 
 
@@ -64,10 +64,10 @@ def test_addbibresource_and_multi_file(tmp_path):
     (root / "multi.tex").write_text("\\documentclass{article}\n\\bibliography{ a , b }\n")
     proposal = detect(root)
     assert proposal["manuscripts"] == [
-        {"tex": "multi.tex", "bib": "a.bib"},
-        {"tex": "multi.tex", "bib": "b.bib"},
-        {"tex": "one.tex", "bib": "x.bib"},
-        {"tex": "two.tex", "bib": "x.bib"},
+        {"tex": "multi.tex", "bib": "a.bib", "kind": "latex"},
+        {"tex": "multi.tex", "bib": "b.bib", "kind": "latex"},
+        {"tex": "one.tex", "bib": "x.bib", "kind": "latex"},
+        {"tex": "two.tex", "bib": "x.bib", "kind": "latex"},
     ]
     assert proposal["unreferenced_bibs"] == []
 
@@ -80,7 +80,7 @@ def test_commented_reference_after_percent_but_escaped_percent_counts(tmp_path):
     (root / "t.tex").write_text(
         "\\documentclass{article}\n50\\% of it \\bibliography{a}\n  % \\bibliography{b}\ntext % \\addbibresource{b.bib}\n")
     proposal = detect(root)
-    assert proposal["manuscripts"] == [{"tex": "t.tex", "bib": "a.bib"}]
+    assert proposal["manuscripts"] == [{"tex": "t.tex", "bib": "a.bib", "kind": "latex"}]
     assert proposal["unreferenced_bibs"] == ["b.bib"]
 
 
@@ -98,7 +98,7 @@ def test_bib_resolved_from_the_tex_directory_when_not_from_the_root(tmp_path):
     (root / "paper").mkdir(parents=True)
     (root / "paper" / "refs.bib").write_text("")
     (root / "paper" / "t.tex").write_text("\\documentclass{article}\n\\bibliography{refs}\n")
-    assert detect(root)["manuscripts"] == [{"tex": "paper/t.tex", "bib": "paper/refs.bib"}]
+    assert detect(root)["manuscripts"] == [{"tex": "paper/t.tex", "bib": "paper/refs.bib", "kind": "latex"}]
 
 
 def test_root_wins_over_the_tex_directory(tmp_path):
@@ -107,7 +107,7 @@ def test_root_wins_over_the_tex_directory(tmp_path):
     (root / "refs.bib").write_text("")
     (root / "paper" / "refs.bib").write_text("")
     (root / "paper" / "t.tex").write_text("\\documentclass{article}\n\\bibliography{refs}\n")
-    assert detect(root)["manuscripts"] == [{"tex": "paper/t.tex", "bib": "refs.bib"}]
+    assert detect(root)["manuscripts"] == [{"tex": "paper/t.tex", "bib": "refs.bib", "kind": "latex"}]
 
 
 def test_guard_ref_without_origin(tmp_path):
@@ -146,3 +146,117 @@ def test_cli_detect_without_file_uses_the_working_directory(tmp_path, monkeypatc
     out = json.loads(capsys.readouterr().out)
     assert set(out) == {"manuscripts", "unresolved", "unreferenced_bibs", "guard_ref", "checks"}
     assert config.find_config(root) is None
+
+
+# --- Quarto and Pandoc ---------------------------------------------------------------------
+
+
+def copy_fixture(fixtures, name, tmp_path, git=False):
+    import shutil
+
+    root = tmp_path / name
+    shutil.copytree(fixtures / name, root)
+    if git:
+        git_init(root)
+        run_git(root, "add", "-A")
+        run_git(root, "commit", "-q", "-m", "x")
+    return root
+
+
+def test_quarto_book_is_one_manuscript_plus_the_chapter_with_its_own_bib(fixtures, tmp_path):
+    proposal = detect(copy_fixture(fixtures, "quarto_book", tmp_path))
+    assert proposal["manuscripts"] == [
+        {"tex": "_quarto.yml", "bib": "references.bib", "kind": "quarto-project"},
+        {"tex": "chapters/intro.qmd", "bib": "other.bib", "kind": "pandoc"},
+    ]
+    assert proposal["unresolved"] == []
+    assert proposal["unreferenced_bibs"] == []  # both .bib files are used
+    assert "skipped" not in proposal  # only listed when something was set aside
+    # neither _book/ignored.qmd (ghost.bib) nor the _quarto-borrador.yml profile
+    assert all("_book" not in m["tex"] and "borrador" not in m["tex"] for m in proposal["manuscripts"])
+
+
+def test_quarto_book_with_git_is_the_same(fixtures, tmp_path):
+    root = copy_fixture(fixtures, "quarto_book", tmp_path, git=True)
+    assert detect(root)["manuscripts"] == detect(copy_fixture(fixtures, "quarto_book", tmp_path / "n"))["manuscripts"]
+
+
+def test_quarto_site(fixtures, tmp_path):
+    proposal = detect(copy_fixture(fixtures, "quarto_site", tmp_path))
+    assert proposal["manuscripts"] == [{"tex": "_quarto.yml", "bib": "site.bib", "kind": "quarto-project"}]
+
+
+def test_project_unresolved_and_notebooks_and_non_bibtex(tmp_path):
+    (tmp_path / "_quarto.yml").write_text(
+        "bibliography: [missing.bib, refs.json]\nbook:\n  chapters: [a.qmd, nb.ipynb]\n")
+    (tmp_path / "a.qmd").write_text("---\nbibliography: own.bib\n---\n")
+    (tmp_path / "nb.ipynb").write_text("{}")
+    proposal = detect(tmp_path)
+    assert proposal["manuscripts"] == []
+    assert {"tex": "_quarto.yml", "reference": "missing.bib"} in proposal["unresolved"]
+    assert {"tex": "a.qmd", "reference": "own.bib"} in proposal["unresolved"]
+    skipped = {(item["path"], item["reason"]) for item in proposal["skipped"]}
+    assert ("nb.ipynb", "notebooks are not read") in skipped
+    assert any(path == "_quarto.yml" and "not a BibTeX file" in reason for path, reason in skipped)
+
+
+def test_chapter_bib_equal_to_the_projects_adds_nothing(tmp_path):
+    (tmp_path / "_quarto.yml").write_text("bibliography: refs.bib\nbook:\n  chapters: [a.qmd]\n")
+    (tmp_path / "a.qmd").write_text("---\nbibliography: refs.bib\n---\n")
+    (tmp_path / "refs.bib").write_text("")
+    assert detect(tmp_path)["manuscripts"] == [{"tex": "_quarto.yml", "bib": "refs.bib", "kind": "quarto-project"}]
+
+
+def test_invalid_quarto_yml_is_skipped_not_fatal(tmp_path):
+    (tmp_path / "_quarto.yml").write_text("project: [unclosed\n")
+    proposal = detect(tmp_path)
+    assert proposal["manuscripts"] == []
+    assert proposal["skipped"][0]["path"] == "_quarto.yml" and "invalid YAML" in proposal["skipped"][0]["reason"]
+
+
+def test_missing_chapter_does_not_stop_detection(tmp_path):
+    (tmp_path / "_quarto.yml").write_text("bibliography: refs.bib\nbook:\n  chapters: [a.qmd, gone.qmd]\n")
+    (tmp_path / "a.qmd").write_text("")
+    (tmp_path / "refs.bib").write_text("")
+    assert detect(tmp_path)["manuscripts"] == [{"tex": "_quarto.yml", "bib": "refs.bib", "kind": "quarto-project"}]
+
+
+def test_standalone_pandoc_documents(tmp_path):
+    (tmp_path / "paper").mkdir()
+    (tmp_path / "paper" / "a.qmd").write_text("---\nbibliography: [one.bib, two.bib]\n---\n\ntext\n")
+    (tmp_path / "paper" / "one.bib").write_text("")
+    (tmp_path / "two.bib").write_text("")
+    (tmp_path / "b.md").write_text("---\nbibliography: two.bib\n---\n")
+    (tmp_path / "c.Rmd").write_text("---\nbibliography: two.bib\n---\n")
+    (tmp_path / "no-bib.md").write_text("---\ntitle: x\n---\n")
+    (tmp_path / "plain.md").write_text("no front matter\n")
+    (tmp_path / "_book").mkdir()
+    (tmp_path / "_book" / "out.md").write_text("---\nbibliography: two.bib\n---\n")
+    (tmp_path / "_freeze").mkdir()
+    (tmp_path / "_freeze" / "out.qmd").write_text("---\nbibliography: two.bib\n---\n")
+    (tmp_path / "unused.bib").write_text("")
+    proposal = detect(tmp_path)
+    assert proposal["manuscripts"] == [
+        {"tex": "b.md", "bib": "two.bib", "kind": "pandoc"},
+        {"tex": "c.Rmd", "bib": "two.bib", "kind": "pandoc"},
+        {"tex": "paper/a.qmd", "bib": "paper/one.bib", "kind": "pandoc"},
+        {"tex": "paper/a.qmd", "bib": "two.bib", "kind": "pandoc"},
+    ]
+    assert proposal["unreferenced_bibs"] == ["unused.bib"]
+
+
+def test_latex_and_quarto_side_by_side(tmp_path):
+    (tmp_path / "main.tex").write_text("\\documentclass{article}\n\\bibliography{refs}\n")
+    (tmp_path / "refs.bib").write_text("")
+    (tmp_path / "notes.qmd").write_text("---\nbibliography: refs.bib\n---\n")
+    assert detect(tmp_path)["manuscripts"] == [
+        {"tex": "main.tex", "bib": "refs.bib", "kind": "latex"},
+        {"tex": "notes.qmd", "bib": "refs.bib", "kind": "pandoc"},
+    ]
+
+
+def test_cli_detect_on_a_book_prints_kind(fixtures, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(copy_fixture(fixtures, "quarto_book", tmp_path))
+    assert main(["config", "detect"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["manuscripts"][0] == {"tex": "_quarto.yml", "bib": "references.bib", "kind": "quarto-project"}

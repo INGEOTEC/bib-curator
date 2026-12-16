@@ -16,7 +16,7 @@ def test_help_lists_subcommands(capsys):
     assert info.value.code == 0
     out = capsys.readouterr().out
     for name in ("prune", "cite-order", "verify-links", "verify-metadata", "key-names", "guard", "verify",
-                 "abstracts", "find", "add", "keys"):
+                 "abstracts", "find", "add", "keys", "references"):
         assert name in out
 
 

@@ -6,7 +6,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "opencode_commands.py"
-NAMES = ["abstracts", "add", "find", "init", "prune", "verify"]
+NAMES = ["abstracts", "add", "find", "init", "prune", "review", "verify"]
 PREAMBLE = (ROOT / "scripts" / "prompts" / "opencode-preamble.md").read_text().strip()
 
 
@@ -27,7 +27,8 @@ def test_root_substituted_and_preamble_present():
         body = command["body"]
         assert "${CLAUDE_PLUGIN_ROOT}" not in body
         assert 'uvx --from "/opt/plugins/bib-curator" bib-curator ' + command["name"] in body or command["name"] == "init"
-        assert 'uvx --from "/opt/plugins/bib-curator" bib-curator config ' in body
+        # review reviews a document given as an argument: it does not check the configuration, like init
+        assert 'uvx --from "/opt/plugins/bib-curator" bib-curator config ' in body or command["name"] == "review"
         assert body.startswith(PREAMBLE)
         assert "/bib-curator/<name>" in body and "`question`" in body
         assert "$ARGUMENTS" in body or command["name"] == "init"
