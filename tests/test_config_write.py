@@ -1,0 +1,151 @@
+"""``config write``: merge, null removal, validation, atomicity and the change report."""
+import json
+import os
+
+import pytest
+
+from bib_curator.cli import main
+from bib_curator.config import ConfigError, load_config, write_values
+
+PAIR = {"tex": "main.tex", "bib": "refs.bib"}
+
+
+def text_of(data):
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def test_creates_the_file_in_fields_order(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    report = write_values(path, {"timeout": 9, "guard_ref": "origin/main", "manuscripts": [PAIR]})
+    assert report == ["added manuscripts: [{\"tex\": \"main.tex\", \"bib\": \"refs.bib\"}]",
+                      "added guard_ref: \"origin/main\"", "added timeout: 9"]
+    assert list(json.loads(path.read_text())) == ["manuscripts", "guard_ref", "timeout"]
+    assert path.read_text() == text_of({"manuscripts": [PAIR], "guard_ref": "origin/main", "timeout": 9})
+    assert load_config(path).timeout == 9.0
+
+
+def test_merge_keeps_what_was_not_given_byte_for_byte(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    original = {"timeout": 7, "key_pattern": "^[A-Z]", "sources": ["openalex", "arxiv"]}
+    path.write_text(text_of(original), encoding="utf-8")
+    report = write_values(path, {"manuscripts": [PAIR], "checks": ["cite-order"]})
+    assert report[0].startswith("added manuscripts") and report[1] == 'added checks: ["cite-order"]'
+    data = json.loads(path.read_text())
+    assert list(data) == ["timeout", "key_pattern", "sources", "manuscripts", "checks"]  # existing order, new at end
+    assert path.read_text().startswith(text_of(original)[:-3])  # the original lines are untouched
+    assert path.read_text().endswith("\n") and '\n  "timeout": 7,\n' in path.read_text()
+
+
+def test_changed_and_unchanged(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    write_values(path, {"timeout": 5, "guard_ref": "origin/main"})
+    report = write_values(path, {"timeout": 6, "guard_ref": "origin/main"})
+    assert report == ["unchanged guard_ref", "changed timeout: 5 -> 6"]  # in the order of FIELDS
+    assert json.loads(path.read_text())["timeout"] == 6
+
+
+def test_null_removes_a_field(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    write_values(path, {"timeout": 5, "guard_ref": "origin/main"})
+    report = write_values(path, {"guard_ref": None, "key_pattern": None})
+    assert report == ["unchanged key_pattern", "removed guard_ref"]
+    assert json.loads(path.read_text()) == {"timeout": 5}
+
+
+def test_nothing_changed_does_not_rewrite(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    path.write_text('{"timeout":5}', encoding="utf-8")  # not in the canonical format
+    assert write_values(path, {"timeout": 5}) == ["unchanged timeout"]
+    assert path.read_text() == '{"timeout":5}'
+
+
+def test_non_ascii_is_kept(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    write_values(path, {"key_pattern": "^é"})
+    assert "^é" in path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "values, match",
+    [
+        ({"timeout": 0}, "timeout"),
+        ({"checks": ["spelling"]}, "unknown check"),
+        ({"colour": "blue"}, "unknown field"),
+        ({"OPENALEX_API_KEY": "abcd1234"}, "look like secrets"),
+        ({"manuscripts": [{"tex": "a.tex"}]}, "manuscripts\\[0\\]"),
+        ([1], "JSON object"),
+    ],
+)
+def test_refused_results_leave_the_file_untouched(tmp_path, values, match):
+    path = tmp_path / ".bib-curator.json"
+    original = text_of({"timeout": 5, "manuscripts": [PAIR]})
+    path.write_text(original, encoding="utf-8")
+    before = os.stat(path)
+    with pytest.raises(ConfigError, match=match):
+        write_values(path, values)
+    assert path.read_text() == original
+    assert os.stat(path).st_mtime_ns == before.st_mtime_ns
+    assert sorted(p.name for p in tmp_path.iterdir()) == [".bib-curator.json"]  # no temporary file left
+
+
+def test_refused_write_does_not_create_the_file(tmp_path):
+    path = tmp_path / ".bib-curator.json"
+    with pytest.raises(ConfigError):
+        write_values(path, {"timeout": -1})
+    assert not path.exists() and list(tmp_path.iterdir()) == []
+
+
+def test_secret_value_is_not_echoed(tmp_path):
+    with pytest.raises(ConfigError) as info:
+        write_values(tmp_path / ".bib-curator.json", {"api_key": "abcd1234"})
+    assert "abcd1234" not in str(info.value)
+
+
+def test_failure_while_replacing_leaves_no_temporary_file(tmp_path, monkeypatch):
+    path = tmp_path / ".bib-curator.json"
+    path.write_text(text_of({"timeout": 5}), encoding="utf-8")
+
+    def boom(src, dst):
+        raise OSError("disk on fire")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        write_values(path, {"timeout": 6})
+    assert json.loads(path.read_text()) == {"timeout": 5}
+    assert [p.name for p in tmp_path.iterdir()] == [".bib-curator.json"]
+
+
+def test_cli_write(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    values = tmp_path.parent / (tmp_path.name + "-values.json")
+    values.write_text(json.dumps({"manuscripts": [PAIR], "timeout": None}))
+    assert main(["config", "write", "--values-file", str(values)]) == 0
+    assert capsys.readouterr().out.splitlines()[0].startswith("added manuscripts")
+    assert (tmp_path / ".bib-curator.json").is_file()
+    assert main(["config", "current"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"manuscripts": [PAIR]}
+
+
+def test_cli_write_goes_to_the_nearest_file(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".bib-curator.json").write_text(text_of({"timeout": 5}))
+    deep = tmp_path / "a" / "b"
+    deep.mkdir(parents=True)
+    monkeypatch.chdir(deep)
+    values = tmp_path / "values.json"
+    values.write_text('{"timeout": 8}')
+    assert main(["config", "write", "--values-file", str(values)]) == 0
+    assert "changed timeout: 5 -> 8" in capsys.readouterr().out
+    assert not (deep / ".bib-curator.json").exists()
+    assert json.loads((tmp_path / ".bib-curator.json").read_text()) == {"timeout": 8}
+
+
+def test_cli_write_refusal_exits_2(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    values = tmp_path / "values.json"
+    values.write_text('{"timeout": "soon"}')
+    assert main(["config", "write", "--values-file", str(values)]) == 2
+    assert "timeout" in capsys.readouterr().err
+    assert not (tmp_path / ".bib-curator.json").exists()
+    values.write_text("not json")
+    assert main(["config", "write", "--values-file", str(values)]) == 2
+    assert main(["config", "write", "--values-file", str(tmp_path / "missing.json")]) == 2

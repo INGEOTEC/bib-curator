@@ -114,3 +114,47 @@ def web():
     http.set_opener(opener)
     install.opener = opener
     return install
+
+
+def run_git(directory, *args):
+    """git in ``directory`` that does not depend on the developer's own configuration."""
+    import subprocess
+
+    env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "PATH": __import__("os").environ["PATH"],
+           "HOME": str(directory)}
+    return subprocess.run(["git", *args], cwd=directory, env=env, capture_output=True, text=True, check=True).stdout
+
+
+def git_init(directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    run_git(directory, "init", "-q")
+    run_git(directory, "config", "user.name", "Test")
+    run_git(directory, "config", "user.email", "test@example.com")
+    return directory
+
+
+def make_overleaf_project(root, git=True):
+    """A project laid out like an Overleaf one: root-level documents sharing one
+    ``mybibliography.bib``, a document in ``software/`` that names its .bib from the
+    project root, one document whose only ``\\bibliography`` is commented out, and a
+    ``references.bib`` that no document uses."""
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "software").mkdir(exist_ok=True)
+    plain = "\\documentclass{article}\n\\begin{document}\nText \\cite{a}.\n\\bibliography{mybibliography}\n\\end{document}\n"
+    for name in ("main", "arXiv", "arXiv-ES", "arXiv-letters", "arXiv-letters-ES", "MCPR2023",
+                 "Marked_manuscript", "v1-noeditar"):
+        (root / f"{name}.tex").write_text(plain, encoding="utf-8")
+    (root / "software" / "CompStats.tex").write_text(
+        "\\documentclass{article}\n\\begin{document}\n\\bibliography{software/CompStats}\n\\end{document}\n",
+        encoding="utf-8")
+    (root / "description_of_changess.tex").write_text(
+        "\\documentclass{article}\n\\begin{document}\n%\\bibliography{bibliography}\n\\end{document}\n",
+        encoding="utf-8")
+    (root / "chapter.tex").write_text("No document class: a fragment.\n\\bibliography{mybibliography}\n",
+                                      encoding="utf-8")
+    for name in ("mybibliography", "references", "software/CompStats"):
+        (root / f"{name}.bib").write_text("@article{a,\n  title={A},\n}\n", encoding="utf-8")
+    if git:
+        git_init(root)
+        run_git(root, "add", ".")
+    return root

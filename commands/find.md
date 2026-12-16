@@ -4,9 +4,21 @@ argument-hint: "<topic words> [--arxiv] [--from-year Y] [--to-year Y] [--type T]
 allowed-tools: Bash, Read
 ---
 
-Search references for the user's topic with bib-curator. Run this one command
-from the project's directory (the CLI comes from the plugin's own directory, so
-nothing has to be installed in the project):
+Search references for the user's topic with bib-curator. The CLI comes from the
+plugin's own directory, so nothing has to be installed in the project.
+
+First, check that the project is configured. This is the first step, before
+anything else (including reading any file):
+
+```bash
+uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check
+```
+
+If it fails, repeat its message to the user, tell them to run
+`/bib-curator:init`, and **stop**: run nothing else, do not suggest passing
+files, and do not create `.bib-curator.json` yourself.
+
+Then run this one command from the project's directory:
 
 ```bash
 uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator find $ARGUMENTS

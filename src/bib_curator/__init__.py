@@ -5,7 +5,7 @@ from importlib import metadata as _metadata
 try:
     __version__ = _metadata.version("bib-curator")
 except _metadata.PackageNotFoundError:  # pragma: no cover - running from a bare checkout
-    __version__ = "0.1.0"
+    __version__ = "0.2.0"
 
 PROJECT_URL = "https://github.com/INGEOTEC/bib-curator"
 

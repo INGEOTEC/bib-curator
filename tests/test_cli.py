@@ -36,3 +36,31 @@ def test_console_script_module_runs():
         [sys.executable, "-m", "bib_curator.cli", "--version"], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == f"bib-curator {bib_curator.__version__}"
+
+
+def test_config_is_listed(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    assert "config" in capsys.readouterr().out
+
+
+NOT_CONFIGURED = "bib-curator is not configured for this project: run /bib-curator:init in your agent"
+
+
+@pytest.mark.parametrize("argv", [["verify"], ["verify-links"], ["verify-metadata"], ["key-names"], ["guard"],
+                                  ["add", "10.1000/x", "--reason", "#1"]])
+def test_no_configuration_and_no_files(tmp_path, monkeypatch, capsys, argv):
+    monkeypatch.chdir(tmp_path)
+    assert main(argv) == 2
+    err = capsys.readouterr().err
+    assert NOT_CONFIGURED in err
+    assert "bib-curator config detect" in err and "pass the .tex and .bib explicitly" in err
+
+
+def test_explicit_files_work_without_configuration(tmp_path, monkeypatch, capsys):
+    (tmp_path / "t.tex").write_text("\\documentclass{article}\n\\cite{Smith2020Deep}\n")
+    (tmp_path / "r.bib").write_text("@article{Smith2020Deep,\n  title={Deep},\n  author={Smith, A.},\n  year={2020}\n}\n")
+    monkeypatch.chdir(tmp_path)
+    assert main(["key-names", "r.bib"]) == 0
+    assert NOT_CONFIGURED not in capsys.readouterr().err
+    assert main(["cite-order", "t.tex", "r.bib"]) in (0, 1)

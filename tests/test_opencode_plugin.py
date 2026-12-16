@@ -17,7 +17,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "opencode" / "index.js"
-NAMES = ["abstracts", "add", "find", "prune", "verify"]
+NAMES = ["abstracts", "add", "find", "init", "prune", "verify"]
 MIN_NODE = 18
 
 DRIVER = r"""

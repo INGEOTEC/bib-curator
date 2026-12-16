@@ -16,6 +16,7 @@ from .commands import (
     abstracts,
     add,
     cite_order,
+    config_cmd,
     find,
     guard,
     key_names,
@@ -26,7 +27,7 @@ from .commands import (
     verify_metadata,
 )
 
-COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, abstracts, find, add, keys)
+COMMANDS = (prune, cite_order, verify_links, verify_metadata, key_names, guard, verify, abstracts, find, add, keys, config_cmd)
 
 
 def build_parser() -> argparse.ArgumentParser:

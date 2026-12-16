@@ -23,13 +23,49 @@ def frontmatter(path):
     return fields, body
 
 
+CHECK = 'uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check'
+GATED = ("abstracts", "add", "find", "prune", "verify")
+
+
 def test_commands():
-    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "find", "prune", "verify"]
+    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "find", "init", "prune", "verify"]
     for path in COMMANDS:
         fields, body = frontmatter(path)
         assert fields["description"], path
         assert set(fields) <= {"description", "argument-hint", "allowed-tools"}, path
-        assert f'uvx --from "${{CLAUDE_PLUGIN_ROOT}}" bib-curator {path.stem} $ARGUMENTS' in body, path
+        if path.stem != "init":
+            assert f'uvx --from "${{CLAUDE_PLUGIN_ROOT}}" bib-curator {path.stem} $ARGUMENTS' in body, path
+
+
+def test_every_command_but_init_starts_with_config_check():
+    """The check comes before the command's main call and before anything is read."""
+    for name in GATED:
+        _, body = frontmatter(ROOT / "commands" / f"{name}.md")
+        assert body.count(CHECK) == 1, name
+        main_call = f'uvx --from "${{CLAUDE_PLUGIN_ROOT}}" bib-curator {name} $ARGUMENTS'
+        assert body.index(CHECK) < body.index(main_call), name
+        assert body.index(CHECK) < body.find("cat ", 0) if "cat " in body else True, name
+        assert body.count("```bash") >= 2 and body.index("```bash") < body.index(CHECK), name  # the first bash block
+        assert body[body.index("```bash"):].startswith("```bash\n" + CHECK), name  # ... is the check
+        assert "/bib-curator:init" in body and "**stop**" in body, name
+        assert "do not suggest passing\nfiles" in body, name
+        assert "give a `.tex` and a `.bib`" not in body and "create `.bib-curator.json` with" not in body, name
+
+
+def test_init_command():
+    fields, body = frontmatter(ROOT / "commands" / "init.md")
+    assert fields["allowed-tools"] == "Bash, Read"
+    for action in ("detect", "current", "write --values-file", "check", "show", "exclude .bib-curator.json",
+                   "tracking .bib-curator.json"):
+        assert f'uvx --from "${{CLAUDE_PLUGIN_ROOT}}" bib-curator config {action}' in body, action
+    call = 'uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config '
+    assert body.index(call + "detect") < body.index(call + "write") < body.index(call + "check")
+    for topic in ("`AskUserQuestion`", "`question`", "`ask_user`", "Manuscripts", "Checks", "`guard_ref`",
+                  "Versioned or kept out of git", "one representative `.tex` per `.bib`", "`cite-order`",
+                  "`key_pattern`, `sources` or `timeout`", "You never write `.bib-curator.json` yourself",
+                  "never commits or pushes"):
+        assert topic in body, topic
+    assert "TMPDIR" in body and "mktemp" in body and "outside the project" in body
 
 
 def test_add_and_verify_read_the_skill():
@@ -50,7 +86,7 @@ def test_keys_are_handed_to_the_user():
     """Commands that can meet a missing key tell the user to run `keys set`; none asks for a key."""
     for path in COMMANDS:
         text = path.read_text()
-        if path.stem != "prune":
+        if path.stem not in ("prune", "init"):
             assert "bib-curator keys set NAME" in text, path
             assert "Never ask the user to give you a key" in text, path
         assert not re.search(r"(paste|send|give me|tell me) (your|the) (api )?key", text, re.I), path
@@ -63,8 +99,8 @@ def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.1.0"
-    assert bib_curator.__version__ == "0.1.0"
+    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.2.0"
+    assert bib_curator.__version__ == "0.2.0"
 
 
 def test_package_json():

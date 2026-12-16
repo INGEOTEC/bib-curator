@@ -19,6 +19,28 @@ plugin's commands on each host are thin prompts around it. It runs in
 **Claude Code**, **GitHub Copilot CLI** and **opencode**, from a terminal, in CI,
 and as an issue-pilot `test_command`.
 
+## Getting started
+
+1. **Install** the plugin for your host (see [Install](#install)).
+2. **Configure the project once**, from the project's directory, in your agent:
+
+   ```
+   /bib-curator:init
+   ```
+
+   (`/bib-curator/init` in opencode.) It looks at the project, proposes which
+   `.tex` goes with which `.bib`, asks you which manuscripts and checks to use,
+   the git reference the `guard` check compares with, and whether
+   `.bib-curator.json` is versioned or kept out of git, and writes the file. It
+   never commits or pushes it.
+3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
+   `/bib-curator:abstracts`, `/bib-curator:prune`.
+
+Until a project is configured, every one of those commands says so and points
+at `/bib-curator:init`. The bare `bib-curator` command (a terminal, CI, an
+issue-pilot `test_command`) does not need a configuration: it takes the `.tex`
+and `.bib` as arguments.
+
 ## Requirements
 
 - [`uv`](https://docs.astral.sh/uv/) (the commands run the CLI with
@@ -90,8 +112,10 @@ or, from a clone, `uv run bib-curator --help`.
 
 ## Configuration: `.bib-curator.json`
 
-Optional, at the root of the manuscript's project (found by walking up from the
-working directory). Every field is optional:
+Created by `/bib-curator:init` (or by `bib-curator config write`, below) at the
+root of the manuscript's project, and found by walking up from the working
+directory. The plugin's commands require it; the bare CLI does not. Every field
+is optional:
 
 ```json
 {
@@ -118,6 +142,21 @@ working directory). Every field is optional:
 Unknown fields are an error, and so is any field that looks like a secret:
 **API keys never go in this file** (see below).
 
+### `bib-curator config`
+
+The script half of `/bib-curator:init`, usable on its own (for example to
+configure a project without an agent):
+
+| Action | What it does |
+| --- | --- |
+| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Writes nothing. |
+| `config current` | Prints the fields the existing file contains (`{}` without one). |
+| `config write --values-file FILE` | Merges the JSON object in FILE over the file (created in the working directory if there is none). `null` removes a field; fields not given stay as they are. The result is validated first and written atomically; one line per field: `added`, `changed`, `removed` or `unchanged`. Exit 2, file untouched, if the result is invalid. |
+| `config check` | Exit 0 with `ok: <path>` when the file is valid, lists at least one manuscript and every listed file exists. Exit 2 with a message otherwise (this is what every plugin command runs first). |
+| `config show` | The effective configuration, defaults included. |
+| `config exclude PATH` | Adds PATH to `.git/info/exclude` (once). Refuses a path git already tracks. |
+| `config tracking PATH` | Prints `versioned`, `ignored` or `untracked`. |
+
 ## Subcommands
 
 | Subcommand | What it does |
@@ -132,6 +171,7 @@ Unknown fields are an error, and so is any field that looks like a secret:
 | `guard [bib] [--ref REF]` | No entry present at a git ref was deleted or renamed. |
 | `abstracts bib [out] [--only KEY...] [--overwrite] [--prefer openalex\|arxiv]` | Fills missing abstracts from OpenAlex, arXiv, CrossRef, Semantic Scholar, CORE, Springer Nature and Elsevier. |
 | `prune tex bib out [--order bib\|appearance]` | Writes only the cited entries. |
+| `config ACTION` | Detects, writes and checks `.bib-curator.json` (see above). |
 | `keys set\|list\|unset\|path` | Manages your API keys (see below). |
 
 Every check only reports; nothing is fixed behind your back.
