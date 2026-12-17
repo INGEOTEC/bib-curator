@@ -23,6 +23,14 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
   a GitHub release, with its changelog section as the notes
   (`.github/scripts/release.py`).
 
+### Changed
+
+- **The workflows use actions that run on Node.js 24**: `actions/checkout@v7`,
+  `actions/setup-node@v7`, `astral-sh/setup-uv@v10.4.2` (it no longer
+  publishes a major tag), `actions/upload-pages-artifact@v5` and
+  `actions/deploy-pages@v5`, so GitHub no longer warns that Node.js 20 is
+  deprecated.
+
 ## [0.4.0] - 2026-12-16
 
 ### Removed
