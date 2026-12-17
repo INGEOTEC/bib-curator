@@ -6,8 +6,20 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Added
 
+- **`/bib-curator:bug`** (`/bib-curator/bug` in opencode) (issue #23): reports a
+  bib-curator bug as a GitHub issue in INGEOTEC/bib-curator, with the label
+  `bug`, right after a command failed. It collects the failed command, the error
+  output and the environment (versions, OS), redacts home paths, user and host
+  names, e-mails, keys and tokens, the git remote and manuscript names, asks
+  separately before including the minimal bibliographic entry, looks for
+  duplicates, shows the exact title and body and says the repository is public,
+  and sends nothing until the user chooses *Send it*. Without an authenticated
+  `gh` it gives a prefilled `issues/new?labels=bug` link. A prompt only (no CLI
+  subcommand), exempt from the configuration check.
 - **A logo and a visual identity** (issue #18): the symbol, a pair of BibTeX
   braces around a check mark, and the full logo in light, dark and one-colour
   versions, in `quarto/logo/`, with the same palette as issue-pilot. The README

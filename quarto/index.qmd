@@ -34,6 +34,8 @@ reports: nothing is fixed behind your back.
 - **Review** a document whose bibliography is plain text, such as a submission
   converted from PDF: find every reference, verify it and report the ones that
   cannot be found (`/bib-curator:review`).
+- **Report a bug** as a GitHub issue after a command fails: it shows you exactly
+  what would be sent, without personal data, and asks first (`/bib-curator:bug`).
 
 Each command is described on the [Usage](pages/usage.qmd) page.
 
@@ -101,10 +103,11 @@ service being up.
 3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
    `/bib-curator:abstracts`, `/bib-curator:prune`. To review a document with a
    plain-text bibliography, `/bib-curator:review DOCUMENT`: it needs no
-   configuration (see [Reviewing a manuscript](pages/review.qmd)).
+   configuration (see [Reviewing a manuscript](pages/review.qmd)). If a command
+   fails, `/bib-curator:bug` reports it (see [Usage](pages/usage.qmd#bug)).
 
-Until a project is configured, every one of those commands (all but `init` and
-`review`) says so and points at `/bib-curator:init`. The bare `bib-curator`
+Until a project is configured, every one of those commands (all but `init`,
+`review` and `bug`) says so and points at `/bib-curator:init`. The bare `bib-curator`
 command does not need a configuration: it takes the `.tex` and `.bib` as
 arguments.
 

@@ -25,13 +25,13 @@ def frontmatter(path):
 
 CHECK = 'uvx --from "${CLAUDE_PLUGIN_ROOT}" bib-curator config check'
 GATED = ("abstracts", "add", "find", "prune", "verify")
-# init configures the project and review reads a document given as an argument:
-# neither needs (nor checks for) .bib-curator.json.
-EXEMPT = ("init", "review")
+# init configures the project, review reads a document given as an argument and bug
+# must work after any failure: none of them needs (nor checks for) .bib-curator.json.
+EXEMPT = ("init", "review", "bug")
 
 
 def test_commands():
-    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "find", "init", "prune", "review", "verify"]
+    assert [p.stem for p in COMMANDS] == ["abstracts", "add", "bug", "find", "init", "prune", "review", "verify"]
     for path in COMMANDS:
         fields, body = frontmatter(path)
         assert fields["description"], path
@@ -66,6 +66,41 @@ def test_review_command():
     assert body.index("The references not found first") < body.index("Then the mismatches and broken links")
     assert "do not edit the document or the generated `.bib`" in body.replace("**", "")
     assert "bib-curator keys set NAME" in body and "Never ask the user to give you a key" in body
+
+
+def test_bug_command():
+    fields, body = frontmatter(ROOT / "commands" / "bug.md")
+    assert fields["allowed-tools"] == "Bash, Read"
+    assert fields["argument-hint"] and "INGEOTEC/bib-curator" in fields["description"]
+    # prompt only: no configuration check and no CLI subcommand of its own
+    assert "config check" not in body and "bib-curator bug" not in body and "/bib-curator:init" not in body
+    assert "$ARGUMENTS" in body
+    # where it goes, how, and the fallback
+    for topic in ("INGEOTEC/bib-curator", "--label bug", "gh issue create -R INGEOTEC/bib-curator",
+                  "gh auth status", "https://github.com/INGEOTEC/bib-curator/issues/new?labels=bug&title=",
+                  "urllib.parse", "8000 characters", "Never retry `gh issue create`",
+                  "gh issue list -R INGEOTEC/bib-curator --label bug --state all --search"):
+        assert topic in body, topic
+    # consent: public repository, exact text, the question tool, nothing sent before "Send it"
+    for topic in ("**public**", "exact title and body", "`AskUserQuestion`", "`question`", "`ask_user`",
+                  "*Send it*", "*Change something*", "*Cancel*", "Nothing is sent before", "unattended session"):
+        assert topic in body, topic
+    # redaction and what is never collected
+    for topic in ("`~`", "`<project>`", "hostname", "e-mail addresses", "`ghp_`", "`github_pat_`", "`api_key=`",
+                  "git remote URL", "IP addresses", "manuscript file names and titles", "When in doubt, leave it out",
+                  "`uname -sr`", "never `uname -a` or `uname -n`", "credentials.json", "shell history"):
+        assert topic in " ".join(body.split()), topic
+    # bibliographic content: the minimal entry only, asked separately
+    for topic in ("**only the minimal entry or entries**", "never manuscript text", "`abstract`", "**separately**"):
+        assert topic in " ".join(body.split()), topic
+    assert "TMPDIR" in body and "mktemp" in body and "outside the project" in body
+    assert "_Reported with /bib-curator:bug._" in body
+    # the order of the steps: collect, redact, draft, consent, submit, clean up
+    steps = [body.index(h) for h in ("## 1. What happened", "## 2. Environment", "## 3. Redaction",
+                                     "## 4. Minimal reproducing content", "## 5. Duplicates", "## 6. Draft",
+                                     "## 7. Consent", "## 8. Submit", "## 9. Clean up")]
+    assert steps == sorted(steps)
+    assert body.index("gh issue create") > body.index("## 7. Consent")
 
 
 def test_init_command():
@@ -106,7 +141,7 @@ def test_keys_are_handed_to_the_user():
     """Commands that can meet a missing key tell the user to run `keys set`; none asks for a key."""
     for path in COMMANDS:
         text = path.read_text()
-        if path.stem not in ("prune", "init"):
+        if path.stem not in ("prune", "init", "bug"):  # bug never calls a source
             assert "bib-curator keys set NAME" in text, path
             assert "Never ask the user to give you a key" in text, path
         assert not re.search(r"(paste|send|give me|tell me) (your|the) (api )?key", text, re.I), path
@@ -119,8 +154,8 @@ def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.4.0"
-    assert bib_curator.__version__ == "0.4.0"
+    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.5.0"
+    assert bib_curator.__version__ == "0.5.0"
 
 
 def test_package_json():
