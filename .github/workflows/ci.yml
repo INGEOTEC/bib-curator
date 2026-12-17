@@ -18,13 +18,13 @@ jobs:
         # requires-python is ">=3.11": the oldest and the newest supported.
         python-version: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
       # The tests of opencode/index.js run it under node, a development
       # requirement (CONTRIBUTING.md); without this step they fail.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Run the test suite
@@ -33,7 +33,7 @@ jobs:
   manifests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The plugin manifests must be valid JSON
         run: |
           for f in .claude-plugin/*.json package.json; do
