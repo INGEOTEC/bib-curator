@@ -14,6 +14,19 @@ any failure. It runs no `bib-curator` subcommand for the report itself: you
 collect, redact and submit with tools that already exist (`gh`, `uname`,
 `--version` flags and read-only bib-curator commands).
 
+**Hosts.** This command runs the same in Claude Code, GitHub Copilot CLI and
+opencode; only the names differ:
+
+| | Claude Code | Copilot CLI | opencode |
+| --- | --- | --- | --- |
+| This command | `/bib-curator:bug` | `/bib-curator:bug` | `/bib-curator/bug` |
+| Question tool | `AskUserQuestion` | `ask_user` | `question` |
+| Host version | `claude --version` | `copilot --version` | `opencode --version` |
+| Unattended | `claude -p` | `copilot -p` | `opencode run` |
+
+An unattended session cannot answer the question of step 7, so it never sends:
+it leaves the draft and stops.
+
 **The repository is public: whatever is sent is published and indexed.** Never
 send personal information, and send nothing the user has not approved, as the
 exact text, in step 7. Never read, print or write an API key, and never read
@@ -25,6 +38,10 @@ the shell history.
 From this session, collect: the command that failed and its arguments, the full
 error output or traceback, what the user expected and what happened instead.
 `$ARGUMENTS` is the user's own description of the problem.
+
+Write down only what the session or the user said. Do not invent steps, an
+expected behaviour or a cause: say what was not captured (the traceback, the
+arguments) instead.
 
 If the session holds no failure and `$ARGUMENTS` is empty, ask the user to
 describe what went wrong and **stop** until they do. Run nothing else.
@@ -42,8 +59,8 @@ uv --version
 
 (For the bib-curator version you can read `version` in
 `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` instead.) Add the version of
-the host this session runs in: `claude --version`, `copilot --version` or
-`opencode --version`. Use `uname -sr` only: never `uname -a` or `uname -n`, they
+the host this session runs in (`claude --version`, `copilot --version` or
+`opencode --version`, from the table above). Use `uname -sr` only: never `uname -a` or `uname -n`, they
 print the hostname.
 
 If it is relevant to the failure, add the project's configuration:

@@ -19,7 +19,10 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
   duplicates, shows the exact title and body and says the repository is public,
   and sends nothing until the user chooses *Send it*. Without an authenticated
   `gh` it gives a prefilled `issues/new?labels=bug` link. A prompt only (no CLI
-  subcommand), exempt from the configuration check.
+  subcommand), exempt from the configuration check. It is the same command in
+  Claude Code, GitHub Copilot CLI and opencode, with tests for each host
+  (`tests/test_bug_hosts.py`) and a manual run in each with `gh` unable to
+  authenticate.
 - **A logo and a visual identity** (issue #18): the symbol, a pair of BibTeX
   braces around a check mark, and the full logo in light, dark and one-colour
   versions, in `quarto/logo/`, with the same palette as issue-pilot. The README

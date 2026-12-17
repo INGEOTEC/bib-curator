@@ -360,10 +360,11 @@ transcript or a log.
 ## Reporting a bug
 
 When a command fails (a traceback, a wrong verdict, a check that refuses a valid
-entry), run this right after, in your agent:
+entry), run this right after, in your agent. It is the same command in Claude Code,
+GitHub Copilot CLI and opencode:
 
 ```
-/bib-curator:bug                       # /bib-curator/bug in opencode
+/bib-curator:bug                       # Claude Code and Copilot CLI (/bib-curator/bug in opencode)
 /bib-curator:bug the verdict for 10.1000/xyz is wrong     # with your own description
 ```
 
@@ -372,7 +373,11 @@ failed, the error output and the environment (the versions of bib-curator, your
 agent, Python and `uv`, and the operating system), drafts an issue in English and
 **shows you the exact title and body, and asks whether to send it**. Nothing
 leaves your machine before you choose *Send it*; *Change something* edits the
-draft and asks again, *Cancel* sends nothing.
+draft and asks again, *Cancel* sends nothing. The question is asked with the
+host's own tool (`AskUserQuestion` in Claude Code, `ask_user` in Copilot CLI,
+`question` in opencode); in an unattended session (`claude -p`, `copilot -p`,
+`opencode run`) nobody can answer, so it never sends: it leaves the draft in a
+temporary file and stops.
 
 The repository, [INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator),
 is **public**: what is sent is published and indexed. So the command removes from

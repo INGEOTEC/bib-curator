@@ -57,9 +57,10 @@ verifies it and reports which cannot be found. It needs no configuration. See
 ### `/bib-curator:bug` {#bug}
 
 Reports a bib-curator bug as a GitHub issue in
-[INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator) (`/bib-curator/bug`
-in opencode), right after a command failed. Optionally give your own description
-(`/bib-curator:bug the verdict for this DOI is wrong`). It needs no
+[INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator), right after a
+command failed. It is the same command in Claude Code, GitHub Copilot CLI
+(`/bib-curator:bug`) and opencode (`/bib-curator/bug`). Optionally give your own
+description (`/bib-curator:bug the verdict for this DOI is wrong`). It needs no
 configuration and has no subcommand: it is a prompt that does the work with `gh`,
 `uname` and the `--version` flags.
 
@@ -78,7 +79,10 @@ configuration and has no subcommand: it is a prompt that does the work with `gh`
 - It looks for a report of the same problem first, and lets you stop.
 - It shows you the **exact title and body**, tells you the repository is
   **public**, and asks: *Send it*, *Change something* or *Cancel*. Nothing is sent
-  before *Send it*; in an unattended session it never sends.
+  before *Send it*. The question uses the host's own tool (`AskUserQuestion` in
+  Claude Code, `ask_user` in Copilot CLI, `question` in opencode); in an
+  unattended session (`claude -p`, `copilot -p`, `opencode run`) it never sends
+  and leaves the draft in a temporary file.
 - With `gh` authenticated, it creates the issue with the label `bug` and gives you
   its URL. Otherwise it gives you a prefilled
   `https://github.com/INGEOTEC/bib-curator/issues/new?labels=bug&title=...` link.
