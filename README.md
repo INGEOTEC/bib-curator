@@ -1,4 +1,13 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="quarto/logo/bib-curator-logo-negative.svg">
+    <img src="quarto/logo/bib-curator-logo.svg" alt="bib-curator" width="360">
+  </picture>
+</p>
+
 # bib-curator
+
+**Documentation: <https://ingeotec.github.io/bib-curator/>**
 
 A plugin that curates the bibliography of a LaTeX manuscript through the whole
 life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
@@ -366,6 +375,10 @@ The tests are offline (a socket blocker fails any real connection; HTTP goes
 through recorded responses). Node.js 18 or newer is required to run them: the
 opencode plugin is tested under `node`, and those tests fail, rather than skip,
 without it.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules, trying a checkout,
+the website and how a release is made, and [CHANGELOG.md](CHANGELOG.md) for what
+changed in each version.
 
 ## License
 

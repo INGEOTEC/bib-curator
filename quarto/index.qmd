@@ -1,0 +1,121 @@
+---
+title: "bib-curator"
+subtitle: "Curates the bibliography of a manuscript through the whole life of a reference"
+toc: false
+---
+
+::: {.home-lead}
+**bib-curator** is a plugin for [Claude Code](https://claude.com/product/claude-code),
+[GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli)
+and [opencode](https://opencode.ai) that looks after the references of a LaTeX
+manuscript, or of a Pandoc or Quarto document with `@key` citations against a
+`.bib`. It finds references, adds them from a DOI or an arXiv identifier,
+verifies them against their source, fills in their abstracts, prunes what is not
+cited and reviews a document whose bibliography is plain text. Every check only
+reports: nothing is fixed behind your back.
+:::
+
+## The life of a reference
+
+- **Find** references by topic on OpenAlex, falling back to Semantic Scholar,
+  with arXiv for preprints, marking those already in your `.bib`
+  (`/bib-curator:find`).
+- **Add** an entry from its DOI or arXiv identifier, built from CrossRef or
+  arXiv, verified against that source and appended with the reason it was added
+  (`/bib-curator:add`).
+- **Verify** that every cited entry has a `doi` or `url` that resolves, that its
+  title, authors, venue and year match CrossRef or arXiv, that multiple
+  citations are in chronological order, and that no entry was deleted or renamed
+  (`/bib-curator:verify`).
+- **Enrich** entries with their abstracts, from OpenAlex, arXiv, CrossRef,
+  Semantic Scholar, CORE, Springer Nature and Elsevier
+  (`/bib-curator:abstracts`).
+- **Prune** the `.bib` to the entries actually cited (`/bib-curator:prune`).
+- **Review** a document whose bibliography is plain text, such as a submission
+  converted from PDF: find every reference, verify it and report the ones that
+  cannot be found (`/bib-curator:review`).
+
+Each command is described on the [Usage](pages/usage.qmd) page.
+
+## Where it runs
+
+bib-curator works in three hosts, from a terminal, in CI and as an
+[issue-pilot](pages/issue-pilot.qmd) `test_command`.
+
+| Host | Installed with | Commands |
+|---|---|---|
+| [Claude Code](https://claude.com/product/claude-code) | [`/plugin install bib-curator@ingeotec`](pages/install.qmd#claude-code) | `/bib-curator:verify` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) | [`copilot plugin install bib-curator@ingeotec`](pages/install.qmd#github-copilot-cli) | `/bib-curator:verify` |
+| [opencode](https://opencode.ai) | [`opencode plugin add git+https://github.com/INGEOTEC/bib-curator`](pages/install.qmd#opencode) | `/bib-curator/verify` |
+
+The pages write the commands as `/bib-curator:<name>`; in opencode they are
+spelled `/bib-curator/<name>`, with a `/`.
+
+## Design principles
+
+::: {.pillars}
+::: {.pillar}
+### A tested tool with thin prompts around it
+
+Everything is a Python command-line tool, `bib-curator`, with tests. The plugin's
+commands on each host are thin prompts that run it, so the three hosts behave the
+same and so does the bare command in a terminal.
+:::
+::: {.pillar}
+### Verified against the source
+
+An entry is built from, and checked against, CrossRef, arXiv and OpenAlex, not
+from what a model remembers. What cannot be found is reported as not found, never
+as an invented entry.
+:::
+::: {.pillar}
+### The model never touches your API keys
+
+Keys are read from the environment or from a credentials file that only you
+write, from a terminal. The model never asks for, reads or writes one. See
+[API keys](pages/api-keys.qmd).
+:::
+::: {.pillar}
+### Offline-tested
+
+The tests run offline: a socket blocker fails any real connection, and HTTP goes
+through recorded responses, so the suite is fast and does not depend on any
+service being up.
+:::
+:::
+
+## Getting started
+
+1. **Install** the plugin for your host (see [Install](pages/install.qmd)).
+2. **Configure the project once**, from the project's directory, in your agent:
+
+   ```
+   /bib-curator:init
+   ```
+
+   (`/bib-curator/init` in opencode.) It looks at the project, proposes which
+   `.tex` goes with which `.bib`, asks you which manuscripts and checks to use,
+   the git reference the `guard` check compares with, and whether
+   `.bib-curator.json` is versioned or kept out of git, and writes the file. It
+   never commits or pushes it. See [Configuration](pages/configuration.qmd).
+3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
+   `/bib-curator:abstracts`, `/bib-curator:prune`. To review a document with a
+   plain-text bibliography, `/bib-curator:review DOCUMENT`: it needs no
+   configuration (see [Reviewing a manuscript](pages/review.qmd)).
+
+Until a project is configured, every one of those commands (all but `init` and
+`review`) says so and points at `/bib-curator:init`. The bare `bib-curator`
+command does not need a configuration: it takes the `.tex` and `.bib` as
+arguments.
+
+## Where to go next
+
+- [Install](pages/install.qmd): requirements, and the install in Claude Code,
+  GitHub Copilot CLI, opencode and as a bare CLI.
+- [Usage](pages/usage.qmd): every command and every subcommand.
+- [Pandoc & Quarto](pages/pandoc-quarto.qmd): documents with `@key` citations and
+  Quarto books and websites.
+- [Reviewing a manuscript](pages/review.qmd): a bibliography in plain text.
+- The reference: [Configuration](pages/configuration.qmd),
+  [API keys](pages/api-keys.qmd) and
+  [Use from issue-pilot](pages/issue-pilot.qmd).

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="bib-curator">
+  <g fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#6d28d9" d="M36 14 C27 14 26 20 26 30 V38 C26 45 22 50 15 50 C22 50 26 55 26 62 V70 C26 80 27 86 36 86"/>
+    <path stroke="#6d28d9" d="M64 14 C73 14 74 20 74 30 V38 C74 45 78 50 85 50 C78 50 74 55 74 62 V70 C74 80 73 86 64 86"/>
+    <path stroke="#14b8a6" d="M38 51 L47 61 L63 40"/>
+  </g>
+</svg>

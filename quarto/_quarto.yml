@@ -1,0 +1,46 @@
+project:
+  type: website
+  output-dir: _site
+
+lang: en
+
+website:
+  title: "bib-curator"
+  site-url: https://ingeotec.github.io/bib-curator/
+  repo-url: https://github.com/INGEOTEC/bib-curator
+  favicon: logo/bib-curator-symbol.svg
+  navbar:
+    logo: logo/bib-curator-symbol.svg
+    logo-alt: "bib-curator"
+    left:
+      - href: index.qmd
+        text: Home
+      - href: pages/install.qmd
+        text: Install
+      - href: pages/usage.qmd
+        text: Usage
+      - href: pages/pandoc-quarto.qmd
+        text: Pandoc & Quarto
+      - href: pages/review.qmd
+        text: Reviewing a manuscript
+      - text: Reference
+        menu:
+          - href: pages/configuration.qmd
+            text: Configuration
+          - href: pages/api-keys.qmd
+            text: API keys
+          - href: pages/issue-pilot.qmd
+            text: Use from issue-pilot
+    right:
+      - icon: github
+        href: https://github.com/INGEOTEC/bib-curator
+        aria-label: GitHub
+  page-footer:
+    center: >
+      bib-curator · INGEOTEC · Code under the Apache 2.0 license
+
+format:
+  html:
+    theme: [cosmo, style.scss]
+    toc: true
+    link-external-newwindow: true

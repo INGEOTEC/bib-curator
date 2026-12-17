@@ -1,0 +1,41 @@
+---
+title: "API keys"
+---
+
+The services work without keys, within limits. Keys and the contact address
+are read, for each name, from:
+
+1. the environment variable of that name;
+2. your credentials file, `~/.config/bib-curator/credentials.json`
+   (`$XDG_CONFIG_HOME/bib-curator/credentials.json`; `BIB_CURATOR_CREDENTIALS`
+   moves it). The file is ignored, with a warning, when group or others can
+   read it or when it is inside a git working tree.
+
+The file exists because environment variables are not enough: opencode's
+server, for one, does not see the variables exported in your shell.
+
+| Name | What it unlocks |
+| --- | --- |
+| `OPENALEX_API_KEY` | OpenAlex: without a key every request from your IP shares a free $0.10/day budget (about 100 searches); a free key ([openalex.org/settings/api](https://openalex.org/settings/api)) gives about 1,000. |
+| `S2_API_KEY` | Semantic Scholar: anonymous requests are often answered 429; request a key at [semanticscholar.org/product/api](https://www.semanticscholar.org/product/api). |
+| `CORE_API_KEY` | CORE (open-access repositories): works without one; a free key ([core.ac.uk/services/api](https://core.ac.uk/services/api)) raises the limits. |
+| `SPRINGER_API_KEY` | Springer Nature metadata API, for abstracts that publisher shares with no one else ([dev.springernature.com](https://dev.springernature.com)). |
+| `ELSEVIER_API_KEY` | Elsevier Abstract Retrieval API, likewise ([dev.elsevier.com](https://dev.elsevier.com)). |
+| `BIB_CURATOR_MAILTO` | A contact e-mail for the OpenAlex and CrossRef "polite pool" (personal data, not a secret). |
+
+Set them **yourself, in a terminal**; the value is read from standard input (a
+hidden prompt), never from the command line:
+
+```bash
+bib-curator keys set OPENALEX_API_KEY      # or: uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator keys set OPENALEX_API_KEY
+bib-curator keys list                      # where each one comes from; values masked
+bib-curator keys unset S2_API_KEY
+bib-curator keys path
+```
+
+When a command reports a missing key or a 429, the plugin's commands tell you
+which `keys set` to run; the model never asks for, reads or writes a key.
+**Never put a key in `.bib-curator.json` (it refuses them), in a `.env` in the
+project, or anywhere else in a repository**: a file in a project is one
+`git add` away from being public, and anything the model reads can end up in a
+transcript or a log.

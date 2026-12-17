@@ -1,0 +1,75 @@
+---
+title: "Install"
+---
+
+## Requirements {#requirements}
+
+- [`uv`](https://docs.astral.sh/uv/) (the commands run the CLI with
+  `uvx --from <plugin directory> bib-curator ...`; the first run downloads its
+  two dependencies, `bibtexparser` and `pyyaml`, and caches them);
+- `python3` (3.11 or newer for the CLI; the hook and the opencode renderer need
+  only the standard library);
+- `git`, for `guard`.
+
+In opencode these must be on the `PATH` of the opencode **server**: opencode runs
+plugins in a background service whose environment is not that of the terminal you
+typed in.
+
+## Claude Code {#claude-code}
+
+```
+/plugin marketplace add INGEOTEC/plugins
+/plugin install bib-curator@ingeotec
+```
+
+The commands are `/bib-curator:find`, `/bib-curator:add`, `/bib-curator:verify`,
+`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`, and
+`/bib-curator:init` configures a project. The skill `bib-entry` holds the rules
+for changing a `.bib`.
+
+## GitHub Copilot CLI {#github-copilot-cli}
+
+Copilot CLI loads the same plugin, from the same marketplace:
+
+```bash
+copilot plugin marketplace add INGEOTEC/plugins
+copilot plugin install bib-curator@ingeotec
+```
+
+or, from a clone, without installing anything:
+
+```bash
+git clone https://github.com/INGEOTEC/bib-curator
+copilot --plugin-dir ./bib-curator
+```
+
+The commands have the same names (`/bib-curator:verify`, ...). Copilot does not
+expand `${CLAUDE_PLUGIN_ROOT}` in command files, so the plugin's
+`UserPromptSubmit` hook (`hooks/plugin_root.py`) tells the model where the plugin
+lives for `/bib-curator:` prompts; under Claude Code, and for any other prompt, it
+prints nothing.
+
+## opencode {#opencode}
+
+```bash
+opencode plugin add git+https://github.com/INGEOTEC/bib-curator
+```
+
+opencode unpacks the repository and the plugin (`opencode/index.js`, plain
+JavaScript with no dependencies) registers the same commands, rendered from
+`commands/*.md`. In opencode they are spelled **with a `/`**: `/bib-curator/find`,
+`/bib-curator/add`, `/bib-curator/verify`, `/bib-curator/abstracts`,
+`/bib-curator/prune`. Open a new session after installing. Nothing is published
+to npm.
+
+## The CLI alone {#the-cli-alone}
+
+```bash
+uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help
+```
+
+or, from a clone, `uv run bib-curator --help`.
+
+Next: configure the project with `/bib-curator:init` (see
+[Configuration](configuration.qmd)) and look at the commands on the
+[Usage](usage.qmd) page.

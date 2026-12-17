@@ -1,0 +1,131 @@
+# Changelog
+
+All notable changes to bib-curator are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- **A logo and a visual identity** (issue #18): the symbol, a pair of BibTeX
+  braces around a check mark, and the full logo in light, dark and one-colour
+  versions, in `quarto/logo/`, with the same palette as issue-pilot. The README
+  opens with the logo and switches to the dark one in dark mode.
+- **A website** (issue #19), built with Quarto from `quarto/` and published to
+  GitHub Pages at <https://ingeotec.github.io/bib-curator/> by
+  `.github/workflows/website.yml`: install, usage, Pandoc and Quarto documents,
+  reviewing a manuscript, configuration, API keys and use from issue-pilot. The
+  README links to it.
+- **`CHANGELOG.md`, `CONTRIBUTING.md`, a CI workflow and a release workflow**
+  (issue #20). CI runs the tests on Python 3.11 and 3.13 and checks the
+  manifests; every version of `main` that has no tag is tagged and published as
+  a GitHub release, with its changelog section as the notes
+  (`.github/scripts/release.py`).
+
+## [0.4.0] - 2026-12-16
+
+### Removed
+
+- **The `key-names` check, the `bib-curator key-names` subcommand and the
+  `key_pattern` field of `.bib-curator.json`** (issue #15). On an existing
+  bibliography the check failed for almost every hand-written or imported key,
+  and since renaming keys is forbidden and `guard` fails when a key changes,
+  nobody could act on the failure. `bib-curator key-names` and
+  `verify --only key-names` are now usage errors (exit 2). This is a breaking
+  change.
+
+### Changed
+
+- **Old configuration files still load.** `"key-names"` in `checks` and a
+  top-level `key_pattern` are ignored, with one warning on stderr and no change
+  to the exit status; a `checks` list that held only `key-names` falls back to
+  the four default checks. `config write` removes the obsolete entries and
+  reports each one, `config current` hides them and `config show` no longer
+  prints `key_pattern`.
+- `add` keeps generating `LastnameYearFirstwordLastword` keys, with `a`/`b`
+  suffixes (the code moved into `entry_builder.py`).
+
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- **`bib-curator review` and `/bib-curator:review`** (issues #11 and #12):
+  review a document whose bibliography is plain text, such as a submission
+  converted from PDF to markdown. Each reference is found by DOI (CrossRef, or
+  the agency that registered it), by arXiv id, or by a title search (CrossRef,
+  then OpenAlex, then arXiv) with strict acceptance rules; its link is checked
+  and the metadata as the manuscript wrote it is compared with the source. It
+  writes a `.bib` with the records it found, each under a `% [N] <original
+  text>` comment, and reports the references it could not find, never inventing
+  an entry. It needs no `.bib-curator.json`.
+- **`bib-curator references DOCUMENT`**: offline; finds the references section of
+  a markdown or text document and splits it into entries, with each one's DOI,
+  arXiv id, URL, year, family names, title and venue.
+- **Pandoc and Quarto documents** (issue #13): `verify-links`, `verify-metadata`,
+  `cite-order` and `prune` read `.qmd`, `.md`, `.markdown` and `.Rmd` files with
+  Pandoc's citation syntax (`[@a; @b]`, prefixes and locators, `[-@key]`,
+  narrative citations, `nocite`), leaving out Quarto cross-references, code,
+  math, comments and e-mail addresses.
+- **Quarto projects** (issue #14): `_quarto.yml` plays the part of the `.tex`, so
+  a book or website is one manuscript whose cited keys are the union of the
+  documents that use the `.bib`. `config detect` and `/bib-curator:init` propose
+  it, and `config check` reports an invalid `_quarto.yml` or a missing document.
+  New dependency: `pyyaml`.
+
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- **`/bib-curator:init` and `bib-curator config`** (issue #8), with the actions
+  `detect`, `current`, `write`, `check`, `show`, `exclude` and `tracking`: the
+  project is configured once, in `.bib-curator.json`, from a proposal the user
+  confirms. Nothing is committed or pushed.
+- A "Getting started" section in the README.
+
+### Changed
+
+- **The plugin's commands refuse to run until the project is configured**: `find`,
+  `add`, `verify`, `abstracts` and `prune` start with `config check` and, when it
+  fails, point at `/bib-curator:init`. The bare CLI still takes its files as
+  arguments.
+
+## [0.1.0] - 2026-12-15
+
+### Added
+
+- **The `bib-curator` command-line tool and the plugin for Claude Code, GitHub
+  Copilot CLI and opencode** (issues #2 to #6). Subcommands: `prune`,
+  `cite-order`, `verify-links`, `verify-metadata`, `key-names`, `guard`,
+  `verify`, `abstracts`, `find`, `add` and `keys`.
+  - `find` searches OpenAlex, falling back to Semantic Scholar, with arXiv for
+    preprints, and marks the candidates already in the `.bib`.
+  - `add` builds entries from DOIs or arXiv ids, keys them, refuses duplicates,
+    verifies metadata and link, fills the abstract and appends the entry with the
+    reason it was added.
+  - `verify` runs the checks enabled in `.bib-curator.json`; `guard` fails when an
+    entry present at a git ref was deleted or renamed.
+  - `abstracts` fills the missing abstracts from OpenAlex, arXiv, CrossRef,
+    Semantic Scholar, CORE, Springer Nature and Elsevier.
+  - API keys come from the environment or from a credentials file that is
+    ignored when others can read it or when it is inside a git working tree; the
+    values are read from standard input only and redacted from every URL, header
+    and error.
+- **The plugin**: the commands `find`, `add`, `verify`, `abstracts` and `prune`,
+  each running the CLI from the plugin's own directory; the `bib-entry` skill;
+  a `UserPromptSubmit` hook that tells Copilot CLI where the plugin lives; and
+  the opencode plugin (`opencode/index.js`), which registers the commands as
+  `/bib-curator/<name>`.
+- The tests are offline: a socket blocker fails any real connection and HTTP goes
+  through recorded responses.
+
+### Fixed
+
+- `\setcitestyle{...}` options were read as citations, and `key-names` cut words
+  at hyphens and dots.
+- `verify-metadata` reported false mismatches for CrossRef subtitles, Unicode
+  dashes and `ß`, and reported DOIs registered outside CrossRef as not found.
+- `abstracts` rewrote the whole `.bib`, moving its `%` comments; it now re-writes
+  only the entries that got an abstract.
+- `verify` showed absolute paths in its headers; they are now relative to the
+  working directory.

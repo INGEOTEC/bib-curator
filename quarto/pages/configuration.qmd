@@ -1,0 +1,56 @@
+---
+title: "Configuration"
+---
+
+The plugin's commands need a `.bib-curator.json` in the project; the bare CLI
+does not. This page describes the file and the `bib-curator config` command that
+reads and writes it.
+
+## The file `.bib-curator.json` {#bib-curator-json}
+
+Created by `/bib-curator:init` (or by `bib-curator config write`, below) at the
+root of the manuscript's project, and found by walking up from the working
+directory. The plugin's commands require it; the bare CLI does not. Every field
+is optional:
+
+```json
+{
+  "manuscripts": [{"tex": "main.tex", "bib": "refs.bib"}],
+  "checks": ["verify-links", "verify-metadata", "cite-order", "guard"],
+  "guard_ref": "origin/main",
+  "sources": ["openalex", "arxiv", "crossref", "semanticscholar", "core", "springer", "elsevier"],
+  "timeout": 20
+}
+```
+
+- `manuscripts`: the `.tex`/`.bib` pairs the checks run on when no files are
+  given (paths relative to the file). The field is called `tex` even when it
+  points to a `.qmd`, an `.md` or a Quarto project's `_quarto.yml` (see
+  [Quarto projects](pandoc-quarto.qmd#quarto-projects));
+- `checks`: which checks `verify` runs (default: all four);
+- `guard_ref`: the git ref `guard` compares with (default: the branch
+  `origin/HEAD` points to, else `main`);
+- `sources`: the order of sources for `abstracts`, and of OpenAlex and Semantic
+  Scholar for `find`;
+- `timeout`: seconds per request.
+
+Unknown fields are an error, and so is any field that looks like a secret:
+**API keys never go in this file** (see [API keys](api-keys.qmd)). A file written by an older
+version, with `"key-names"` in `checks` or a `key_pattern` field (both removed
+in 0.4.0), still loads: they are ignored, with a warning on stderr, and
+`config write` removes them.
+
+## `bib-curator config` {#bib-curator-config}
+
+The script half of `/bib-curator:init`, usable on its own (for example to
+configure a project without an agent):
+
+| Action | What it does |
+| --- | --- |
+| `config detect` | Prints a JSON proposal for the project: `manuscripts` (every tracked `.tex` with a `\documentclass` and an uncommented `\bibliography{...}` or `\addbibresource{...}`, one pair per `.bib`; the `.bib` is looked for from the project root first, then from the `.tex`'s directory), `unresolved` references, `unreferenced_bibs`, `guard_ref` and `checks`. Also proposes Quarto projects (`_quarto.yml` plus its `.bib`) and Pandoc documents whose front matter has a `bibliography:` (see [Quarto projects](pandoc-quarto.qmd#quarto-projects)). Each manuscript has a `kind` (`latex`, `quarto-project` or `pandoc`) that exists only in this output: `write` takes `tex` and `bib` alone and refuses anything else. `skipped` lists what was set aside (notebooks, an unreadable `_quarto.yml`). Writes nothing. |
+| `config current` | Prints the fields the existing file contains, without the obsolete ones (`{}` without a file). |
+| `config write --values-file FILE` | Merges the JSON object in FILE over the file (created in the working directory if there is none). `null` removes a field; fields not given stay as they are. The result is validated first and written atomically; one line per field: `added`, `changed`, `removed` or `unchanged`. Exit 2, file untouched, if the result is invalid. |
+| `config check` | Exit 0 with `ok: <path>` when the file is valid, lists at least one manuscript and every listed file exists. Exit 2 with a message otherwise (this is what every plugin command runs first). |
+| `config show` | The effective configuration, defaults included. |
+| `config exclude PATH` | Adds PATH to `.git/info/exclude` (once). Refuses a path git already tracks. |
+| `config tracking PATH` | Prints `versioned`, `ignored` or `untracked`. |
