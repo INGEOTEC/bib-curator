@@ -1,0 +1,106 @@
+# Publishes bib-curator to PyPI, as CompStats does (see its publish-pypi.yml).
+#
+# Publishing is a MANUAL step: run this workflow from the Actions tab (Actions ->
+# Publish to PyPI -> Run workflow, on main) or with
+# `gh workflow run publish-pypi.yml --ref main`. Pushing to main, creating a tag
+# or creating a GitHub release publishes nothing to PyPI (the tags that
+# release.yml creates with GITHUB_TOKEN would not start a workflow anyway).
+#
+# It differs from CompStats' in one thing: here release.yml has already tagged
+# the version and created its GitHub release when this runs, so the package must
+# be exactly that release. The "Check the version and the tag" step refuses to go
+# on without the tag v<version>, and builds the tagged commit.
+#
+# `TWINE` is a PyPI API token kept as an INGEOTEC ORGANIZATION secret, shared with
+# CompStats and EvoMSA: there is nothing to set up in this repository, and a
+# repository secret of the same name must not be created (it would shadow the
+# organization's). `--skip-existing` (from EvoDAG) makes a re-run harmless.
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0        # the tags are needed
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The version is the literal __version__ of src/bib_curator/__init__.py, read
+      # without importing the package (as setuptools and release.py do).
+      - name: Check the version and the tag
+        run: |
+          read_version() {
+            python3 -c '
+          import ast, sys
+          for node in ast.parse(sys.stdin.read()).body:
+              if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "__version__" for t in node.targets):
+                  print(ast.literal_eval(node.value))
+                  break
+          '
+          }
+          version="$(read_version < src/bib_curator/__init__.py)"
+          if [[ -z "$version" ]]; then
+            echo "::error::cannot read __version__ from src/bib_curator/__init__.py"
+            exit 1
+          fi
+          tag="v$version"
+          if ! git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::error::the tag $tag does not exist, so $version is not released. Merge the version bump first and let the Release workflow tag it; then run this again."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$tag" HEAD; then
+            echo "::error::$GITHUB_REF_NAME does not contain the tag $tag. Run this workflow on main, after the Release workflow tagged the version."
+            exit 1
+          fi
+          tagged="$(git show "$tag:src/bib_curator/__init__.py" | read_version)"
+          if [[ "$tagged" != "$version" ]]; then
+            echo "::error::the tag $tag has __version__ $tagged, not $version"
+            exit 1
+          fi
+          # Build exactly the released commit.
+          git checkout --quiet "$tag"
+          echo "Publishing $version from $tag ($(git rev-parse --short HEAD))"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install build tooling
+        run: pip install build twine
+
+      # Pure Python: one sdist and one universal wheel, built once.
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Check that the files are the version of the tag
+        run: |
+          ls dist
+          expected="bib_curator-${VERSION}-py3-none-any.whl bib_curator-${VERSION}.tar.gz"
+          found="$(ls dist | sort | tr '\n' ' ' | sed 's/ $//')"
+          if [[ "$found" != "$expected" ]]; then
+            echo "::error::dist/ has '$found', expected '$expected'"
+            exit 1
+          fi
+
+      - name: Check package metadata
+        run: twine check dist/*
+
+      # `TWINE` is an organization secret holding a PyPI API token. A 403 here means
+      # the token does not cover the account (the first upload creates the project):
+      # see CONTRIBUTING.md -> Releasing.
+      - name: Upload to PyPI
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.TWINE }}
+        run: twine upload --skip-existing dist/*

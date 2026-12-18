@@ -21,6 +21,13 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
   and raise `BibCuratorError` subclasses. Only `bib_curator.api` and the command
   line are public: the rest of the package may change in any release. It is
   documented in the README and on the website (*Python library*).
+- **A workflow to publish to PyPI** (issue #26), `.github/workflows/publish-pypi.yml`,
+  modelled on CompStats': it runs only by hand (`workflow_dispatch`), refuses to
+  go on unless the tag `v<version>` exists, builds that tag with `python -m build`,
+  runs `twine check` and uploads with `twine upload --skip-existing`, using the
+  INGEOTEC organization secret `TWINE`. Merging, tagging and creating the GitHub
+  release publish nothing. The README and the website show `pip install
+  bib-curator` and `uvx bib-curator`, next to the `git+https` form.
 - `py.typed`, so type checkers read the package's annotations, and PyPI metadata:
   classifiers, a description that covers LaTeX and Pandoc/Quarto bibliographies,
   and the Documentation, Issues and Changelog links.

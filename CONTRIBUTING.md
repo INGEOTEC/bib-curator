@@ -152,6 +152,16 @@ session gets. Two habits pay off there:
    "backfill": every version of `main` that has no tag is tagged on the commit
    where it first appeared, each with its changelog section. (0.0.1, the initial
    skeleton, was never released and is skipped.)
+4. **Publish to PyPI, by hand.** Go to Actions → Publish to PyPI → Run workflow
+   on `main` (or `gh workflow run publish-pypi.yml --ref main`). The workflow
+   (`.github/workflows/publish-pypi.yml`, the scheme of CompStats) reads the
+   version from `__version__`, refuses to go on unless the tag `vX.Y.Z` exists
+   (step 2 creates it: merge first, publish after), builds that tag with
+   `python -m build`, runs `twine check dist/*` and uploads with
+   `twine upload --skip-existing dist/*`. Nothing reaches PyPI automatically:
+   merging, tagging and creating the GitHub release publish nothing. Running it
+   again is safe (`--skip-existing`). Yanking or deleting a release on PyPI is
+   done by hand on pypi.org.
 
 When the plugin's `description` in `.claude-plugin/plugin.json` changes, change
 the `description` of the `bib-curator` entry in the catalog repository,
@@ -167,3 +177,16 @@ The tool behind the workflow is `.github/scripts/release.py`. `notes`,
 `manifests`, `versions`, `pending` and `publish --dry-run` only read, and are safe
 to run in a checkout; `publish` without `--dry-run` creates tags and releases for
 real.
+
+### The PyPI token
+
+The upload uses `secrets.TWINE`, a PyPI API token that is an **INGEOTEC
+organization secret**, shared with CompStats and EvoMSA. There is nothing to set
+up in this repository, and **no repository secret named `TWINE` must be
+created**: it would shadow the organization's. Nobody needs to read or copy the
+token, and the workflow never prints it.
+
+If an upload fails with a **403**, the token does not cover the whole PyPI
+account (the first upload creates the `bib-curator` project, which needs that).
+Ask an organization admin to replace the organization's `TWINE` secret with an
+account-scoped token, and run the workflow again.

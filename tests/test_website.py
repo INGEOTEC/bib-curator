@@ -34,6 +34,9 @@ INSTALL_LINES = [
     "copilot plugin install bib-curator@ingeotec",
     "opencode plugin add git+https://github.com/INGEOTEC/bib-curator",
     "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help",
+    "pip install bib-curator",
+    "uvx bib-curator --help",
+    "pipx install bib-curator",
 ]
 HOST_LINKS = {
     "Claude Code": "https://claude.com/product/claude-code",

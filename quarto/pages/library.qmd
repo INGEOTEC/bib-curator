@@ -3,7 +3,7 @@ title: "Python library"
 ---
 
 bib-curator is a Python package as well as a command line and a plugin, so that
-other programs can use what it does. Once it is published on PyPI:
+other programs can use what it does. Install it from PyPI:
 
 ```bash
 pip install bib-curator       # or: uv add bib-curator

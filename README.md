@@ -124,11 +124,24 @@ installing. Nothing is published to npm.
 
 ### The CLI alone
 
+From [PyPI](https://pypi.org/project/bib-curator/):
+
+```bash
+uvx bib-curator --help          # runs it without installing it
+pipx install bib-curator        # or: pip install bib-curator
+```
+
+For an unreleased commit, install from GitHub:
+
 ```bash
 uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help
 ```
 
 or, from a clone, `uv run bib-curator --help`.
+
+To use bib-curator as a Python library, add it to your project with
+`pip install bib-curator` or `uv add bib-curator` (see
+[Use as a Python library](#use-as-a-python-library)).
 
 ## Configuration: `.bib-curator.json`
 
@@ -360,7 +373,7 @@ transcript or a log.
 ## Use as a Python library
 
 bib-curator is also a Python package, so that other programs can use what the
-plugin does. Once it is published on PyPI:
+plugin does. Install it from PyPI:
 
 ```bash
 pip install bib-curator       # or: uv add bib-curator
@@ -464,8 +477,12 @@ check its bibliography on every issue, with a `test_command` in its
 `.issue-pilot.json`:
 
 ```json
-{"test_command": "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator verify"}
+{"test_command": "uvx bib-curator verify"}
 ```
+
+(`uvx bib-curator` runs the release published on PyPI. To follow the repository
+instead, or to try a commit that is not released, use
+`uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator verify`.)
 
 with the manuscripts listed in its `.bib-curator.json`.
 
