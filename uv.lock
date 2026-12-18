@@ -4,7 +4,6 @@ requires-python = ">=3.11"
 
 [[package]]
 name = "bib-curator"
-version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "bibtexparser" },
@@ -18,7 +17,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bibtexparser", specifier = "==1.4.4" },
+    { name = "bibtexparser", specifier = ">=1.4.4,<2" },
     { name = "pyyaml", specifier = ">=6" },
 ]
 

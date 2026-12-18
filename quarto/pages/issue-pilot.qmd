@@ -7,7 +7,11 @@ check its bibliography on every issue, with a `test_command` in its
 `.issue-pilot.json`:
 
 ```json
-{"test_command": "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator verify"}
+{"test_command": "uvx bib-curator verify"}
 ```
+
+(`uvx bib-curator` runs the release published on PyPI. To follow the repository
+instead, or to try a commit that is not released, use
+`uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator verify`.)
 
 with the manuscripts listed in its `.bib-curator.json`.

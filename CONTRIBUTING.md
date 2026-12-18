@@ -52,10 +52,11 @@ uv run pytest -k review
 command and not of CI. CI (`.github/workflows/ci.yml`) runs the suite on Python
 3.11 and 3.13 with Node.js 22, and a `manifests` job that checks the JSON
 manifests, the front matter of every command file, that `plugin.json`,
-`package.json` and `pyproject.toml` carry the same version and that the version
+`package.json` and `src/bib_curator/__init__.py` carry the same version and that the version
 has a section in `CHANGELOG.md`.
 
-Add a test for every change: the CLI in `tests/test_<command>.py`, the plugin
+Add a test for every change: the CLI in `tests/test_<command>.py`, the public
+Python API in `tests/test_api.py`, the package's build in `tests/test_packaging.py`, the plugin
 files in `tests/test_plugin_files.py`, the opencode plugin in
 `tests/test_opencode_plugin.py` and `tests/test_opencode_commands.py`.
 
@@ -135,11 +136,13 @@ session gets. Two habits pay off there:
 ## Releasing
 
 1. In the pull request, add a `## [X.Y.Z] - YYYY-MM-DD` section to
-   `CHANGELOG.md` and bump the version in `.claude-plugin/plugin.json`,
-   `package.json` (the opencode plugin's package) **and** `pyproject.toml` (and
-   `__version__` in `src/bib_curator/__init__.py`; run `uv lock` so `uv.lock`
-   agrees). CI checks that the three manifests agree and that the version has a
-   changelog section: otherwise the `manifests` job fails.
+   `CHANGELOG.md` and bump the version in the three places it lives:
+   `.claude-plugin/plugin.json`, `package.json` (the opencode plugin's package)
+   **and** `__version__` in `src/bib_curator/__init__.py` (a plain literal, which
+   setuptools reads to build the Python package; `pyproject.toml` declares the
+   version dynamic and has no copy). `uv.lock` does not record the version, so
+   there is nothing to lock. CI checks that the three agree and that the version
+   has a changelog section: otherwise the `manifests` job fails.
 2. Merge. The `Release` workflow (`.github/workflows/release.yml`) tags `vX.Y.Z`
    on the merge commit and publishes the GitHub release, titled
    `bib-curator X.Y.Z`, with that changelog section as its notes. Nothing is done
@@ -149,6 +152,16 @@ session gets. Two habits pay off there:
    "backfill": every version of `main` that has no tag is tagged on the commit
    where it first appeared, each with its changelog section. (0.0.1, the initial
    skeleton, was never released and is skipped.)
+4. **Publish to PyPI, by hand.** Go to Actions → Publish to PyPI → Run workflow
+   on `main` (or `gh workflow run publish-pypi.yml --ref main`). The workflow
+   (`.github/workflows/publish-pypi.yml`, the scheme of CompStats) reads the
+   version from `__version__`, refuses to go on unless the tag `vX.Y.Z` exists
+   (step 2 creates it: merge first, publish after), builds that tag with
+   `python -m build`, runs `twine check dist/*` and uploads with
+   `twine upload --skip-existing dist/*`. Nothing reaches PyPI automatically:
+   merging, tagging and creating the GitHub release publish nothing. Running it
+   again is safe (`--skip-existing`). Yanking or deleting a release on PyPI is
+   done by hand on pypi.org.
 
 When the plugin's `description` in `.claude-plugin/plugin.json` changes, change
 the `description` of the `bib-curator` entry in the catalog repository,
@@ -164,3 +177,16 @@ The tool behind the workflow is `.github/scripts/release.py`. `notes`,
 `manifests`, `versions`, `pending` and `publish --dry-run` only read, and are safe
 to run in a checkout; `publish` without `--dry-run` creates tags and releases for
 real.
+
+### The PyPI token
+
+The upload uses `secrets.TWINE`, a PyPI API token that is an **INGEOTEC
+organization secret**, shared with CompStats and EvoMSA. There is nothing to set
+up in this repository, and **no repository secret named `TWINE` must be
+created**: it would shadow the organization's. Nobody needs to read or copy the
+token, and the workflow never prints it.
+
+If an upload fails with a **403**, the token does not cover the whole PyPI
+account (the first upload creates the `bib-curator` project, which needs that).
+Ask an organization admin to replace the organization's `TWINE` secret with an
+account-scoped token, and run the workflow again.

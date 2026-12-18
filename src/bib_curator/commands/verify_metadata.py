@@ -19,7 +19,8 @@ which side is right is a human decision.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from .. import bib, http, titles
 from ..sources import Record, arxiv, crossref
@@ -35,6 +36,28 @@ class Finding:
     ours: str
     theirs: str
     source: str
+
+
+class Note(NamedTuple):
+    """An entry that was not compared, and why (an error or a skip)."""
+
+    key: str
+    reason: str
+
+
+@dataclass
+class Report:
+    """What :func:`verify` found for the cited entries of a document."""
+
+    cited: int = 0  # keys cited in the document
+    checked: int = 0  # entries compared with a source
+    findings: list[Finding] = field(default_factory=list)
+    errors: list[Note] = field(default_factory=list)  # a service could not answer
+    skipped: list[Note] = field(default_factory=list)  # not in the .bib, or no DOI/arXiv id
+
+    @property
+    def ok(self) -> bool:
+        return not self.findings and not self.errors
 
 
 def add_parser(subparsers) -> argparse.ArgumentParser:
@@ -102,16 +125,19 @@ def compare(entry: dict, record: Record) -> list[Finding]:
     return found
 
 
-def check(tex, bib_path, timeout: float) -> int:
-    keys = bib.extract_cited_keys_in_order(tex, bib_path)
-    entries = bib.load_bibliography(bib_path).entries_dict
-    findings: list[Finding] = []
-    skipped, errors, checked = [], [], 0
+def verify(keys, entries: dict, timeout: float) -> Report:
+    """Compare every cited entry that has a DOI or arXiv id with its source.
+
+    ``keys`` are the cited keys, in order; ``entries`` is ``{key: entry}``.
+    Nothing is printed.
+    """
+    report = Report(cited=len(keys))
+    findings, skipped, errors = report.findings, report.skipped, report.errors
 
     for key in keys:
         entry = entries.get(key)
         if entry is None:
-            skipped.append((key, "not in the .bib"))
+            skipped.append(Note(key, "not in the .bib"))
             continue
         arxiv_id = bib.arxiv_id_of(entry)
         doi = bib.doi_of(entry)
@@ -120,12 +146,12 @@ def check(tex, bib_path, timeout: float) -> int:
         elif arxiv_id:
             service, fetch, ident = arxiv.NAME, arxiv.fetch, arxiv_id
         else:
-            skipped.append((key, "no DOI or arXiv id"))
+            skipped.append(Note(key, "no DOI or arXiv id"))
             continue
         try:
             record = fetch(ident, timeout=timeout)
         except http.RequestError as error:
-            errors.append((key, http.explain(error, service)))
+            errors.append(Note(key, http.explain(error, service)))
             continue
         if record is None:
             # A DOI CrossRef does not know may be registered elsewhere
@@ -138,24 +164,31 @@ def check(tex, bib_path, timeout: float) -> int:
                 except http.RequestError:
                     agency = None
             if agency and agency.lower() != "crossref":
-                skipped.append((key, f"DOI registered with {agency}, not CrossRef"))
+                skipped.append(Note(key, f"DOI registered with {agency}, not CrossRef"))
             else:
                 findings.append(Finding(key, "identifier", ident, "not found", service))
             continue
-        checked += 1
+        report.checked += 1
         findings.extend(compare(entry, record))
+    return report
 
-    for f in findings:
+
+def check(tex, bib_path, timeout: float) -> int:
+    keys = bib.extract_cited_keys_in_order(tex, bib_path)
+    entries = bib.load_bibliography(bib_path).entries_dict
+    report = verify(keys, entries, timeout)
+
+    for f in report.findings:
         print(f"MISMATCH {f.key}  {f.field}")
         print(f"    ours:    {' '.join(f.ours.split())}")
         print(f"    {f.source + ':':<8} {' '.join(f.theirs.split())}")
-    for key, why in errors:
+    for key, why in report.errors:
         print(f"ERROR    {key}  {why}")
-    for key, why in skipped:
+    for key, why in report.skipped:
         print(f"skipped  {key}  ({why})")
-    print(f"\n{len(keys)} cited entries: {checked} checked, {len(findings)} finding(s), "
-          f"{len(errors)} could not be checked, {len(skipped)} skipped")
-    return 1 if findings or errors else 0
+    print(f"\n{len(keys)} cited entries: {report.checked} checked, {len(report.findings)} finding(s), "
+          f"{len(report.errors)} could not be checked, {len(report.skipped)} skipped")
+    return 0 if report.ok else 1
 
 
 def run(args) -> int:

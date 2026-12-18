@@ -6,6 +6,51 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
+### Added
+
+- **A public Python API, `bib_curator.api`** (issue #25), so that other programs
+  can use bib-curator as a library. It reads a `.bib`; lists the keys a document
+  cites (`.tex`, `.qmd`, `.md`, a `_quarto.yml` project); prunes a `.bib` to
+  what is cited; resolves a DOI, an arXiv id or a title into a record and builds
+  a BibTeX entry with a consistent key; finds references by topic; verifies
+  links and metadata; checks the citation order; guards against removed or
+  renamed entries; finds the abstract of an entry; and extracts the references
+  of a plain-text bibliography. Its functions return data, never print or exit,
+  and raise `BibCuratorError` subclasses. Only `bib_curator.api` and the command
+  line are public: the rest of the package may change in any release. It is
+  documented in the README and on the website (*Python library*).
+- **A workflow to publish to PyPI** (issue #26), `.github/workflows/publish-pypi.yml`,
+  modelled on CompStats': it runs only by hand (`workflow_dispatch`), refuses to
+  go on unless the tag `v<version>` exists, builds that tag with `python -m build`,
+  runs `twine check` and uploads with `twine upload --skip-existing`, using the
+  INGEOTEC organization secret `TWINE`. Merging, tagging and creating the GitHub
+  release publish nothing. The README and the website show `pip install
+  bib-curator` and `uvx bib-curator`, next to the `git+https` form.
+- `py.typed`, so type checkers read the package's annotations, and PyPI metadata:
+  classifiers, a description that covers LaTeX and Pandoc/Quarto bibliographies,
+  and the Documentation, Issues and Changelog links.
+
+### Changed
+
+- **The package is built with setuptools instead of hatchling**, as the other
+  INGEOTEC packages are. Its version is the plain literal `__version__` in
+  `src/bib_curator/__init__.py` (read by setuptools without importing the
+  package), no longer a copy in `pyproject.toml` and a lookup in the installed
+  metadata. `release.py manifests` and the tests compare that literal with
+  `plugin.json` and `package.json`.
+- **`bibtexparser` is required as `>=1.4.4,<2`** instead of exactly `1.4.4`, so it
+  no longer conflicts with other packages that use it. Version 2 is a different
+  API and is not supported.
+- **The source distribution holds only the package**, `README.md`, `LICENSE`,
+  `NOTICE`, `CHANGELOG.md` and `pyproject.toml`: no longer the plugin's commands,
+  the workflows, the website or the lock file.
+- The README's logo uses absolute URLs, so it shows on PyPI.
+- The command line's output and exit codes are unchanged. `find`, `verify-metadata`
+  and `guard` now compute their result in a function that returns data and print
+  it afterwards.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added

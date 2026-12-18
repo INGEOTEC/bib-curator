@@ -25,19 +25,20 @@ committer identity, which this script does not set: the workflow does.
     release.py publish [--all] [--dry-run]  tag them and create the releases
 """
 import argparse
+import ast
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 MANIFEST = ".claude-plugin/plugin.json"
 # The opencode plugin's package: its version is the plugin's, in a second file.
 PACKAGE = "package.json"
-# The Python package's: bib-curator carries the version in a third file.
-PYPROJECT = "pyproject.toml"
+# The Python package's: bib-curator carries the version in a third file, as the plain
+# literal `__version__ = "X.Y.Z"` (setuptools reads it from there to build the package).
+INIT = "src/bib_curator/__init__.py"
 CHANGELOG = "CHANGELOG.md"
 # Versions that were never released and have no changelog section: 0.0.1 was the
 # initial skeleton, replaced by 0.1.0 before anyone used it.  Without this a
@@ -123,19 +124,39 @@ def pending(everything):
     return [(v, s) for v, s in found if v not in NEVER_RELEASED and not has_tag(v)]
 
 
+def init_version(path):
+    """The literal assigned to `__version__` in a Python file, read without importing it.
+
+    Returns None when the file has no such assignment of a string.  Raises OSError or
+    SyntaxError, which the caller treats as "no version".
+    """
+    with open(path, encoding="utf-8") as f:
+        tree = ast.parse(f.read(), filename=path)
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if any(isinstance(t, ast.Name) and t.id == "__version__" for t in targets):
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                return value.value
+    return None
+
+
 def manifest_versions(directory="."):
     """{file: "version" or None} of the three files that carry the version."""
     found = {}
-    for name in (MANIFEST, PACKAGE, PYPROJECT):
+    for name in (MANIFEST, PACKAGE, INIT):
         path = os.path.join(directory, name)
         try:
-            if name == PYPROJECT:
-                with open(path, "rb") as f:
-                    version = tomllib.load(f).get("project", {}).get("version")
+            if name == INIT:
+                version = init_version(path)
             else:
                 with open(path, encoding="utf-8") as f:
                     version = json.load(f).get("version")
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, SyntaxError, AttributeError):
             version = None
         found[name] = version if isinstance(version, str) and version else None
     return found
@@ -146,7 +167,7 @@ def cmd_manifests(args):
     if None in found.values() or len(set(found.values())) != 1:
         sys.exit("the manifests disagree about the version (a release bumps all three): " +
                  ", ".join("%s has %s" % (n, v or "no version") for n, v in found.items()))
-    print("ok: %s, %s and %s are all at %s" % (MANIFEST, PACKAGE, PYPROJECT, found[MANIFEST]))
+    print("ok: %s, %s and %s are all at %s" % (MANIFEST, PACKAGE, INIT, found[MANIFEST]))
 
 
 def cmd_notes(args):
@@ -214,7 +235,7 @@ def main():
     p = sub.add_parser("notes", help="print the changelog section of a version")
     p.add_argument("version")
     p.set_defaults(func=cmd_notes)
-    p = sub.add_parser("manifests", help="check that package.json and pyproject.toml have the version of plugin.json")
+    p = sub.add_parser("manifests", help="check that package.json and src/bib_curator/__init__.py have the version of plugin.json")
     p.set_defaults(func=cmd_manifests)
     p = sub.add_parser("versions", help="list every version and its first commit")
     p.set_defaults(func=cmd_versions)

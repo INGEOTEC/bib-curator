@@ -52,7 +52,7 @@ jobs:
               sys.exit("missing front matter or description: " + ", ".join(bad))
           print("ok: every command file has a description")
           PY
-      - name: package.json and pyproject.toml must have the version of plugin.json
+      - name: package.json and src/bib_curator/__init__.py must have the version of plugin.json
         run: python3 .github/scripts/release.py manifests
       - name: The version in plugin.json must have a CHANGELOG section
         run: |

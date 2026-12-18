@@ -16,6 +16,7 @@ answered. Nothing is written: copy the DOI or arXiv id of a candidate to
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import UsageError, bib, credentials, http, titles
@@ -150,6 +151,54 @@ def print_candidates(source: str, records: list[Record], library: Library, start
     return start + len(records)
 
 
+@dataclass
+class Batch:
+    """What one service answered."""
+
+    source: str  # the service's name (OpenAlex, Semantic Scholar, arXiv)
+    records: list[Record] = field(default_factory=list)
+    problem: str | None = None  # plain-words reason it failed or was incomplete
+
+
+@dataclass
+class Search:
+    """The outcome of :func:`collect`."""
+
+    batches: list[Batch] = field(default_factory=list)  # OpenAlex / Semantic Scholar, in the order asked
+    arxiv: Batch | None = None  # the arXiv search, when it was asked and answered
+    notes: list[str] = field(default_factory=list)  # every problem found, for the reader
+    answered: bool = False  # whether some source gave an answer (even "no candidates")
+
+
+def collect(query: str, args, order, timeout: float) -> Search:
+    """Search the sources in ``order``, falling back on a problem; nothing is printed.
+
+    ``args`` has ``limit``, ``from_year``, ``to_year``, ``work_type`` and ``arxiv``
+    (see :func:`search`). The sources after the first are asked only when the
+    one before had a problem.
+    """
+    result = Search()
+    for service in order:
+        records, problem = search(service, query, args, timeout)
+        name = openalex.NAME if service == "openalex" else semanticscholar.NAME
+        result.batches.append(Batch(name, records, problem))
+        if problem:
+            result.notes.append(problem)
+        if records:
+            result.answered = True
+        if not problem:
+            result.answered = True  # "no candidates" is an answer too
+            break
+    if args.arxiv:
+        records, problem = search("arxiv", query, args, timeout)
+        if problem:
+            result.notes.append(problem)
+        else:
+            result.arxiv = Batch(arxiv.NAME, records)
+            result.answered = True
+    return result
+
+
 def run(args) -> int:
     config = _common.load(args)
     timeout = _common.timeout(args, config)
@@ -161,38 +210,26 @@ def run(args) -> int:
     else:
         library = Library([m.bib for m in config.manuscripts])
 
-    notes = []
-    answered = False
+    result = collect(query, args, search_order(config.sources), timeout)
     number = 1
-    for service in search_order(config.sources):
-        records, problem = search(service, query, args, timeout)
-        name = openalex.NAME if service == "openalex" else semanticscholar.NAME
-        if problem:
-            notes.append(problem)
-        if records:
-            number = print_candidates(name, records, library, number)
-            answered = True
-        if not problem:
-            if not records:
-                print(f"Source: {name} (no candidates)")
-                answered = True
+    for batch in result.batches:
+        if batch.records:
+            number = print_candidates(batch.source, batch.records, library, number)
+        if not batch.problem:
+            if not batch.records:
+                print(f"Source: {batch.source} (no candidates)")
             break
-        print(f"{name}: {problem}; trying the next source." if not records else
-              f"{name}: {problem}; also trying the next source.")
-    if args.arxiv:
-        records, problem = search("arxiv", query, args, timeout)
-        if problem:
-            notes.append(problem)
-        else:
-            print()
-            print_candidates(arxiv.NAME, records, library, number)
-            answered = True
+        print(f"{batch.source}: {batch.problem}; trying the next source." if not batch.records else
+              f"{batch.source}: {batch.problem}; also trying the next source.")
+    if result.arxiv is not None:
+        print()
+        print_candidates(result.arxiv.source, result.arxiv.records, library, number)
 
-    if notes:
+    if result.notes:
         print("\nNotes:")
-        for line in notes:
+        for line in result.notes:
             print(f"- {line}")
-    if not answered:
+    if not result.answered:
         print("\nNo source answered.")
         return 1
     print("\nTo add a candidate: bib-curator add <DOI or arXiv id> --reason <why>")

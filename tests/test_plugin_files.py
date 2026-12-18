@@ -154,8 +154,16 @@ def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert plugin["version"] == package["version"] == pyproject["project"]["version"] == "0.5.0"
-    assert bib_curator.__version__ == "0.5.0"
+    # The Python package's version is the literal in __init__.py, which setuptools reads:
+    # pyproject.toml declares it dynamic and must not carry a second copy.
+    init = (ROOT / "src" / "bib_curator" / "__init__.py").read_text()
+    literal = re.search(r'^__version__ = "([^"]+)"$', init, re.MULTILINE)
+    assert literal, "__version__ must be a plain literal in src/bib_curator/__init__.py"
+    assert "version" not in pyproject["project"]
+    assert pyproject["project"]["dynamic"] == ["version"]
+    assert pyproject["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "bib_curator.__version__"}
+    assert plugin["version"] == package["version"] == literal.group(1) == "0.6.0"
+    assert bib_curator.__version__ == "0.6.0"
 
 
 def test_package_json():

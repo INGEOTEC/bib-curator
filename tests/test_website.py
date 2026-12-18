@@ -23,6 +23,7 @@ NAVBAR_PAGES = [
     "pages/pandoc-quarto.qmd",
     "pages/review.qmd",
     "pages/configuration.qmd",
+    "pages/library.qmd",
     "pages/api-keys.qmd",
     "pages/issue-pilot.qmd",
 ]
@@ -33,6 +34,9 @@ INSTALL_LINES = [
     "copilot plugin install bib-curator@ingeotec",
     "opencode plugin add git+https://github.com/INGEOTEC/bib-curator",
     "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help",
+    "pip install bib-curator",
+    "uvx bib-curator --help",
+    "pipx install bib-curator",
 ]
 HOST_LINKS = {
     "Claude Code": "https://claude.com/product/claude-code",
@@ -341,7 +345,17 @@ def test_workflow_comment_names_this_repository(workflow):
 
 
 def test_manifest_homepages_are_untouched():
-    for name in (".claude-plugin/plugin.json", "pyproject.toml", "package.json"):
+    # The plugin's two manifests keep the repository as their homepage. The Python package's
+    # metadata is the exception (issue #25): on PyPI, Homepage and Documentation are the site.
+    for name in (".claude-plugin/plugin.json", "package.json"):
         path = ROOT / name
         if path.is_file():
             assert "ingeotec.github.io" not in path.read_text(), name
+
+
+def test_the_python_package_points_at_the_site():
+    import tomllib
+
+    urls = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["urls"]
+    assert urls["Homepage"] == urls["Documentation"] == SITE_URL
+    assert urls["Repository"] == "https://github.com/INGEOTEC/bib-curator"
