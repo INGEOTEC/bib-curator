@@ -23,8 +23,9 @@ typed in.
 ```
 
 The commands are `/bib-curator:find`, `/bib-curator:add`, `/bib-curator:verify`,
-`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`, and
-`/bib-curator:init` configures a project. The skill `bib-entry` holds the rules
+`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`;
+`/bib-curator:init` configures a project and `/bib-curator:bug` reports a bug.
+The skill `bib-entry` holds the rules
 for changing a `.bib`.
 
 ## GitHub Copilot CLI {#github-copilot-cli}
@@ -59,7 +60,7 @@ opencode unpacks the repository and the plugin (`opencode/index.js`, plain
 JavaScript with no dependencies) registers the same commands, rendered from
 `commands/*.md`. In opencode they are spelled **with a `/`**: `/bib-curator/find`,
 `/bib-curator/add`, `/bib-curator/verify`, `/bib-curator/abstracts`,
-`/bib-curator/prune`. Open a new session after installing. Nothing is published
+`/bib-curator/prune`, `/bib-curator/review` and `/bib-curator/bug`. Open a new session after installing. Nothing is published
 to npm.
 
 ## The CLI alone {#the-cli-alone}

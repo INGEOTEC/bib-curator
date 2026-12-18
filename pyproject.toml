@@ -1,6 +1,6 @@
 [project]
 name = "bib-curator"
-version = "0.4.0"
+version = "0.5.0"
 description = "Curates the bibliography of a LaTeX manuscript: find, add, verify, enrich, and prune BibTeX entries."
 readme = "README.md"
 license = "Apache-2.0"

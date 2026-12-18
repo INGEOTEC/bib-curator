@@ -8,7 +8,7 @@ This page writes the commands as `/bib-curator:<name>`, which is how Claude Code
 and Copilot CLI spell them; **in opencode they are `/bib-curator/<name>`**, with a
 `/` (`/bib-curator/verify`, `/bib-curator/find`, ...).
 
-Until a project is configured, every command except `init` and `review` says so
+Until a project is configured, every command except `init`, `review` and `bug` says so
 and points at `/bib-curator:init` (see [Configuration](configuration.qmd)). The
 bare `bib-curator` command (a terminal, CI, an issue-pilot `test_command`) does
 not need a configuration: it takes the `.tex` and `.bib` as arguments.
@@ -53,6 +53,39 @@ Writes a `.bib` with only the entries the manuscript cites, in the order of the
 Reviews a document whose bibliography is plain text, finds each reference,
 verifies it and reports which cannot be found. It needs no configuration. See
 [Reviewing a manuscript](review.qmd).
+
+### `/bib-curator:bug` {#bug}
+
+Reports a bib-curator bug as a GitHub issue in
+[INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator), right after a
+command failed. It is the same command in Claude Code, GitHub Copilot CLI
+(`/bib-curator:bug`) and opencode (`/bib-curator/bug`). Optionally give your own
+description (`/bib-curator:bug the verdict for this DOI is wrong`). It needs no
+configuration and has no subcommand: it is a prompt that does the work with `gh`,
+`uname` and the `--version` flags.
+
+- It collects from the session the command that failed, the error output and the
+  environment: the versions of bib-curator, your agent, Python and `uv`, and the
+  operating system. With nothing to report and no description, it asks you to
+  describe the problem.
+- It **redacts** the text before showing it: absolute paths (your home directory
+  becomes `~`, the project `<project>`), user and host names, e-mail addresses,
+  API keys and tokens, the git remote and organisation names, IP addresses, and
+  the names and text of your manuscript. When in doubt, it leaves it out. It never
+  reads `credentials.json`, your environment variables or your shell history.
+- If reproducing needs a bibliographic entry, it proposes **only the minimal
+  entry** (without `note`, `file`, `abstract` and similar fields) and asks you
+  about it separately. Never manuscript text.
+- It looks for a report of the same problem first, and lets you stop.
+- It shows you the **exact title and body**, tells you the repository is
+  **public**, and asks: *Send it*, *Change something* or *Cancel*. Nothing is sent
+  before *Send it*. The question uses the host's own tool (`AskUserQuestion` in
+  Claude Code, `ask_user` in Copilot CLI, `question` in opencode); in an
+  unattended session (`claude -p`, `copilot -p`, `opencode run`) it never sends
+  and leaves the draft in a temporary file.
+- With `gh` authenticated, it creates the issue with the label `bug` and gives you
+  its URL. Otherwise it gives you a prefilled
+  `https://github.com/INGEOTEC/bib-curator/issues/new?labels=bug&title=...` link.
 
 ## The subcommands {#subcommands}
 

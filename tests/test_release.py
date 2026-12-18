@@ -148,7 +148,7 @@ def test_the_current_version_has_a_changelog_section():
 def test_the_changelog_has_unreleased_and_the_four_versions_in_order():
     text = (ROOT / "CHANGELOG.md").read_text()
     positions = [text.index(h) for h in (
-        "## [Unreleased]", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
+        "## [Unreleased]", "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
         "## [0.2.0] - 2026-12-16", "## [0.1.0] - 2026-12-15")]
     assert positions == sorted(positions)
     assert "## [0.0.1]" not in text

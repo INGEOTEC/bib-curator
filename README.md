@@ -25,7 +25,9 @@ life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
 - **prune** the `.bib` to the entries actually cited;
 - **review** a document whose bibliography is plain text (a submission
   converted from PDF, say): find every reference, verify it, and report the ones
-  that cannot be found.
+  that cannot be found;
+- **report a bug** in bib-curator as a GitHub issue, after showing you exactly
+  what would be sent and asking.
 
 Everything is a Python command-line tool, `bib-curator`, with tests; the
 plugin's commands on each host are thin prompts around it. It runs in
@@ -49,10 +51,11 @@ and as an issue-pilot `test_command`.
 3. **Use it**: `/bib-curator:verify`, `/bib-curator:find`, `/bib-curator:add`,
    `/bib-curator:abstracts`, `/bib-curator:prune`. To review a document with a
    plain-text bibliography, `/bib-curator:review DOCUMENT` (it needs no
-   configuration).
+   configuration). If a command fails, `/bib-curator:bug` reports it (see
+   [Reporting a bug](#reporting-a-bug)).
 
-Until a project is configured, every one of those commands (all but `init` and
-`review`) says so and points
+Until a project is configured, every one of those commands (all but `init`,
+`review` and `bug`) says so and points
 at `/bib-curator:init`. The bare `bib-curator` command (a terminal, CI, an
 issue-pilot `test_command`) does not need a configuration: it takes the `.tex`
 and `.bib` as arguments.
@@ -80,7 +83,7 @@ terminal you typed in.
 ```
 
 The commands are `/bib-curator:find`, `/bib-curator:add`, `/bib-curator:verify`,
-`/bib-curator:abstracts`, `/bib-curator:prune` and `/bib-curator:review`. The skill `bib-entry` holds
+`/bib-curator:abstracts`, `/bib-curator:prune`, `/bib-curator:review` and `/bib-curator:bug`. The skill `bib-entry` holds
 the rules for changing a `.bib`.
 
 ### GitHub Copilot CLI
@@ -112,10 +115,11 @@ opencode plugin add git+https://github.com/INGEOTEC/bib-curator
 ```
 
 opencode unpacks the repository and the plugin (`opencode/index.js`, plain
-JavaScript with no dependencies) registers the same five commands, rendered
+JavaScript with no dependencies) registers the same commands, rendered
 from `commands/*.md`. In opencode they are spelled **with a `/`**:
 `/bib-curator/find`, `/bib-curator/add`, `/bib-curator/verify`,
-`/bib-curator/abstracts`, `/bib-curator/prune`. Open a new session after
+`/bib-curator/abstracts`, `/bib-curator/prune`, `/bib-curator/review` and
+`/bib-curator/bug`. Open a new session after
 installing. Nothing is published to npm.
 
 ### The CLI alone
@@ -352,6 +356,45 @@ which `keys set` to run; the model never asks for, reads or writes a key.
 project, or anywhere else in a repository**: a file in a project is one
 `git add` away from being public, and anything the model reads can end up in a
 transcript or a log.
+
+## Reporting a bug
+
+When a command fails (a traceback, a wrong verdict, a check that refuses a valid
+entry), run this right after, in your agent. It is the same command in Claude Code,
+GitHub Copilot CLI and opencode:
+
+```
+/bib-curator:bug                       # Claude Code and Copilot CLI (/bib-curator/bug in opencode)
+/bib-curator:bug the verdict for 10.1000/xyz is wrong     # with your own description
+```
+
+It needs no `.bib-curator.json`. It collects from the session the command that
+failed, the error output and the environment (the versions of bib-curator, your
+agent, Python and `uv`, and the operating system), drafts an issue in English and
+**shows you the exact title and body, and asks whether to send it**. Nothing
+leaves your machine before you choose *Send it*; *Change something* edits the
+draft and asks again, *Cancel* sends nothing. The question is asked with the
+host's own tool (`AskUserQuestion` in Claude Code, `ask_user` in Copilot CLI,
+`question` in opencode); in an unattended session (`claude -p`, `copilot -p`,
+`opencode run`) nobody can answer, so it never sends: it leaves the draft in a
+temporary file and stops.
+
+The repository, [INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator),
+is **public**: what is sent is published and indexed. So the command removes from
+the text, before showing it to you, absolute paths (your home directory becomes
+`~`, the project `<project>`), user and host names, e-mail addresses, API keys and
+tokens, the git remote and organisation names, IP addresses, and the names and
+text of your manuscript. It never reads `credentials.json`, your environment
+variables or your shell history. If reproducing needs a bibliographic entry, it
+proposes **only the minimal entry**, without `note`, `file`, `abstract` and
+similar fields, and asks you about it separately; never any manuscript text. It
+also looks for an open report of the same problem first.
+
+The issue is created with `gh` (label `bug`) when it is installed and
+authenticated; otherwise the command gives you a prefilled
+`https://github.com/INGEOTEC/bib-curator/issues/new?labels=bug&title=...` link to
+open in the browser. You can always read the draft before anything is sent: it
+is written to a temporary file outside your project.
 
 ## Use from issue-pilot
 
