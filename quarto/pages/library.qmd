@@ -1,0 +1,171 @@
+---
+title: "Python library"
+---
+
+bib-curator is a Python package as well as a command line and a plugin, so that
+other programs can use what it does. Once it is published on PyPI:
+
+```bash
+pip install bib-curator       # or: uv add bib-curator
+```
+
+Everything is in `bib_curator.api`:
+
+```python
+from bib_curator import api
+```
+
+Its functions **return data** (dataclasses, lists and plain dicts for the
+entries of a `.bib`), **never print or exit**, and raise
+`BibCuratorError` when they fail: `UsageError` for a request that makes no
+sense, `RateLimitError` when a service answers 429. A missing file is a
+`BibCuratorError` too. A service that cannot answer is, where the question
+allows it, a field of the result and not an exception.
+
+The functions that ask a service take a `timeout`, in seconds (default 20). The
+requests go through the same client as the command line, so the redaction of
+secrets, the retries and the User-Agent are the same.
+
+## What is public
+
+Only `bib_curator.api` and the `bib-curator` command line are public, and follow
+[semantic versioning](https://semver.org/). The other modules (`bib_curator.bib`,
+`bib_curator.commands`, `bib_curator.sources`, ...) are internal and may change in
+any release. The package ships `py.typed`, and the functions are annotated.
+Everything the API exports is listed in `api.__all__`.
+
+## API keys
+
+The library reads them as the command line does: from the environment variable of
+each name, else from your credentials file (see [API keys](api-keys.qmd)). They are
+never arguments. A function that asks a service without its key works within the
+service's free limits.
+
+## Documents and entries
+
+A *document* is a LaTeX file (`.tex`), a Pandoc/Quarto document (`.qmd`, `.md`,
+`.markdown`, `.Rmd`) or a Quarto project (`_quarto.yml`; see
+[Pandoc & Quarto](pandoc-quarto.qmd)). A *bibliography* is the path of a `.bib`.
+An *entry* is a dict with `ID` (the key), `ENTRYTYPE` and the fields as strings.
+
+## Reading
+
+```python
+entries = api.read_bibliography("refs.bib")    # [{"ID": "Smith2020Deep", "ENTRYTYPE": "article", ...}, ...]
+keys = api.cited_keys("paper.tex")             # ["Smith2020Deep", "Lee2019Graphs", ...]
+keys = api.cited_keys("quarto/_quarto.yml", "refs.bib")   # a project: the documents that use refs.bib
+```
+
+`cited_keys` returns each key once, in order of first citation.
+
+## Pruning
+
+```python
+result = api.prune("paper.tex", "refs.bib", output="cited.bib", order="appearance")
+result.entries     # the cited entries, in the order of first citation
+result.missing     # cited keys that are not in refs.bib
+```
+
+Without `output` nothing is written. `order` is `"bib"` (the default) or
+`"appearance"`. A document that says `nocite: @*` keeps every entry
+(`result.keep_all`).
+
+## Resolving a work and building an entry
+
+```python
+found = api.resolve("10.1038/nature14539")           # a DOI, an arXiv id or a title
+found = api.resolve("Deep learning. LeCun, Bengio, Hinton. 2015")   # or a whole reference
+if found.status == "found":                          # found | unverified-metadata | not-found | error
+    entry = api.build_entry(found.record, existing_keys=["LeCun2015DeepLearning"])
+    entry["ID"]                                      # "LeCun2015DeepLearninga": the key is taken
+```
+
+A DOI or an arXiv id is asked of CrossRef or arXiv; a title is searched in
+CrossRef, OpenAlex and arXiv, and a candidate is accepted only when its title,
+year and first author match. A service that fails gives `status == "error"` and
+a `reason`, not an exception. The key is `LastnameYearFirstwordLastword`.
+`build_entry` returns the entry and writes nothing.
+
+## Finding references
+
+```python
+result = api.find_references("legal information retrieval", from_year=2020, arxiv=True,
+                             bibliography="refs.bib")
+for candidate in result.candidates:
+    print(candidate.record.title, candidate.record.year, candidate.in_bibliography)
+result.notes       # what got in the way, in plain words
+```
+
+OpenAlex answers first, and Semantic Scholar takes over when it fails (`sources`
+changes the order). `candidate.in_bibliography` is the key of the entry that
+already has the work, when `bibliography` is given.
+
+## Verifying links
+
+```python
+for row in api.verify_links("paper.tex", "refs.bib"):
+    if not row.ok:
+        print(row.key, row.status, row.identifier)   # e.g. "Lee2019Graphs 404 doi:10.1000/x"
+```
+
+One result per cited key: `ok` when the DOI is registered or the URL answers
+with a 2xx or 3xx status.
+
+## Verifying metadata
+
+```python
+report = api.verify_metadata("paper.tex", "refs.bib")
+for finding in report.findings:                      # title, authors, venue or year differ
+    print(finding.key, finding.field, finding.ours, finding.theirs, finding.source)
+report.errors      # entries a service could not answer
+report.skipped     # entries with no DOI or arXiv id
+report.ok          # no findings and no errors
+```
+
+Nothing is changed: which side is right is for a person to say.
+
+## Citation order
+
+```python
+for bad in api.check_citation_order("paper.tex", "refs.bib"):
+    print(bad.line, bad.keys)    # [("Smith2016", 2016), ("Wong2015", 2015)]
+```
+
+An empty list means every `\citep`, `\citet` or `[@a; @b]` lists its works from
+the oldest to the most recent.
+
+## Guarding against removed entries
+
+```python
+result = api.guard("refs.bib", ref="main")
+result.deleted     # keys that were removed
+result.renamed     # [(old key, new key)]
+result.ok
+```
+
+`ref` defaults to the branch `origin/HEAD` points to, else `main`. An unknown ref
+raises `BibCuratorError`.
+
+## Finding an abstract
+
+```python
+entry = api.read_bibliography("refs.bib")[0]
+found = api.find_abstract(entry)
+found.text, found.source     # the abstract and where it came from, or (None, None)
+found.notes                  # rate limits, missing keys
+```
+
+The entry is not changed.
+
+## Plain-text bibliographies
+
+```python
+extraction = api.extract_references("submission.md")    # offline
+for reference in extraction.references:
+    print(reference.authors, reference.year, reference.title, reference.doi)
+    resolution = api.resolve(reference)
+```
+
+It finds the `References` section, splits it into entries and extracts the
+identifiers, year, family names, title and venue of each. A document without a
+references section raises `UsageError`.

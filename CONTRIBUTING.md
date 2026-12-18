@@ -52,10 +52,11 @@ uv run pytest -k review
 command and not of CI. CI (`.github/workflows/ci.yml`) runs the suite on Python
 3.11 and 3.13 with Node.js 22, and a `manifests` job that checks the JSON
 manifests, the front matter of every command file, that `plugin.json`,
-`package.json` and `pyproject.toml` carry the same version and that the version
+`package.json` and `src/bib_curator/__init__.py` carry the same version and that the version
 has a section in `CHANGELOG.md`.
 
-Add a test for every change: the CLI in `tests/test_<command>.py`, the plugin
+Add a test for every change: the CLI in `tests/test_<command>.py`, the public
+Python API in `tests/test_api.py`, the package's build in `tests/test_packaging.py`, the plugin
 files in `tests/test_plugin_files.py`, the opencode plugin in
 `tests/test_opencode_plugin.py` and `tests/test_opencode_commands.py`.
 
@@ -135,11 +136,13 @@ session gets. Two habits pay off there:
 ## Releasing
 
 1. In the pull request, add a `## [X.Y.Z] - YYYY-MM-DD` section to
-   `CHANGELOG.md` and bump the version in `.claude-plugin/plugin.json`,
-   `package.json` (the opencode plugin's package) **and** `pyproject.toml` (and
-   `__version__` in `src/bib_curator/__init__.py`; run `uv lock` so `uv.lock`
-   agrees). CI checks that the three manifests agree and that the version has a
-   changelog section: otherwise the `manifests` job fails.
+   `CHANGELOG.md` and bump the version in the three places it lives:
+   `.claude-plugin/plugin.json`, `package.json` (the opencode plugin's package)
+   **and** `__version__` in `src/bib_curator/__init__.py` (a plain literal, which
+   setuptools reads to build the Python package; `pyproject.toml` declares the
+   version dynamic and has no copy). `uv.lock` does not record the version, so
+   there is nothing to lock. CI checks that the three agree and that the version
+   has a changelog section: otherwise the `manifests` job fails.
 2. Merge. The `Release` workflow (`.github/workflows/release.yml`) tags `vX.Y.Z`
    on the merge commit and publishes the GitHub release, titled
    `bib-curator X.Y.Z`, with that changelog section as its notes. Nothing is done

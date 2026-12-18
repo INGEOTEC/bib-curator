@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="quarto/logo/bib-curator-logo-negative.svg">
-    <img src="quarto/logo/bib-curator-logo.svg" alt="bib-curator" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/INGEOTEC/bib-curator/main/quarto/logo/bib-curator-logo-negative.svg">
+    <img src="https://raw.githubusercontent.com/INGEOTEC/bib-curator/main/quarto/logo/bib-curator-logo.svg" alt="bib-curator" width="360">
   </picture>
 </p>
 
@@ -356,6 +356,67 @@ which `keys set` to run; the model never asks for, reads or writes a key.
 project, or anywhere else in a repository**: a file in a project is one
 `git add` away from being public, and anything the model reads can end up in a
 transcript or a log.
+
+## Use as a Python library
+
+bib-curator is also a Python package, so that other programs can use what the
+plugin does. Once it is published on PyPI:
+
+```bash
+pip install bib-curator       # or: uv add bib-curator
+```
+
+Everything is in `bib_curator.api`. Its functions return data (dataclasses, lists
+and plain dicts for the entries of a `.bib`), never print or exit, and raise
+`BibCuratorError` (or a subclass: `UsageError`, `RateLimitError`) when they fail.
+Every function that asks a service takes a `timeout` in seconds (default 20):
+
+```python
+from bib_curator import api
+
+keys = api.cited_keys("paper.tex")                  # the keys the document cites, in order
+entries = api.read_bibliography("refs.bib")         # a list of dicts: ID, ENTRYTYPE, fields
+
+# Find a work and build a BibTeX entry with a consistent key.
+found = api.resolve("10.1038/nature14539")          # a DOI, an arXiv id or a title
+if found.status == "found":
+    entry = api.build_entry(found.record, existing_keys=[e["ID"] for e in entries])
+    print(entry["ID"], entry["title"])
+
+# Check the manuscript against CrossRef and arXiv; nothing is changed.
+report = api.verify_metadata("paper.tex", "refs.bib")
+for finding in report.findings:
+    print(finding.key, finding.field, "ours:", finding.ours, "theirs:", finding.theirs)
+
+# Entries that were removed or renamed since the main branch.
+result = api.guard("refs.bib", ref="main")
+print(result.deleted, result.renamed)
+```
+
+| Function | Returns |
+| --- | --- |
+| `read_bibliography(bibliography)` | the entries of a `.bib` |
+| `cited_keys(document, bibliography=None)` | the keys a document cites, in order (`.tex`, `.qmd`, `.md`, `_quarto.yml`) |
+| `prune(document, bibliography, output=None, order="bib")` | a `PruneResult`: the cited entries, optionally written to `output` |
+| `resolve(query)` | a `Resolution`: the `Record` of a DOI, arXiv id, title or `Reference` |
+| `build_entry(record, existing_keys=())` | a BibTeX entry dict with its key |
+| `find_references(query, ...)` | a `SearchResult` of `Candidate`s, by topic |
+| `verify_links(document, bibliography)` | a `LinkResult` per cited entry |
+| `verify_metadata(document, bibliography)` | a `MetadataReport` of `Finding`s |
+| `check_citation_order(document, bibliography)` | the `OutOfOrder` citations |
+| `guard(bibliography, ref=None)` | a `GuardResult`: entries removed or renamed since a git ref |
+| `find_abstract(entry, sources=None)` | an `AbstractResult` |
+| `extract_references(path)` | an `Extraction`: the parsed plain-text bibliography |
+
+**What is public.** Only `bib_curator.api` and the `bib-curator` command line are
+public, and follow [semantic versioning](https://semver.org/). The other modules
+(`bib_curator.bib`, `bib_curator.commands`, `bib_curator.sources`, ...) are
+internal and may change in any release. The package ships `py.typed`.
+
+**API keys.** The library reads them as the command line does: from the
+environment variable of each name, else from your credentials file (see
+[API keys](#api-keys)). They are never arguments. A function that asks a
+service without its key works within the service's free limits.
 
 ## Reporting a bug
 

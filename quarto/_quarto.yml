@@ -27,6 +27,8 @@ website:
         menu:
           - href: pages/configuration.qmd
             text: Configuration
+          - href: pages/library.qmd
+            text: Python library
           - href: pages/api-keys.qmd
             text: API keys
           - href: pages/issue-pilot.qmd

@@ -1,11 +1,10 @@
 """bib-curator: curate the bibliography of a LaTeX manuscript."""
 
-from importlib import metadata as _metadata
-
-try:
-    __version__ = _metadata.version("bib-curator")
-except _metadata.PackageNotFoundError:  # pragma: no cover - running from a bare checkout
-    __version__ = "0.5.0"
+# A plain literal, on purpose: setuptools reads it without importing the package
+# (``[tool.setuptools.dynamic]`` in pyproject.toml) and so does
+# ``.github/scripts/release.py``. It is the one place the Python package's version
+# lives; the plugin's ``.claude-plugin/plugin.json`` and ``package.json`` carry the same.
+__version__ = "0.6.0"
 
 PROJECT_URL = "https://github.com/INGEOTEC/bib-curator"
 

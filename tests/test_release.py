@@ -26,8 +26,11 @@ def changelog(*versions):
     )
 
 
-def pyproject(version):
-    return f'[project]\nname = "x"\nversion = "{version}"\n'
+INIT = "src/bib_curator/__init__.py"
+
+
+def init_py(version):
+    return f'"""x"""\n\n__version__ = "{version}"\n'
 
 
 class Repo:
@@ -81,7 +84,8 @@ class Repo:
         (self.dir / ".claude-plugin").mkdir(exist_ok=True)
         (self.dir / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": plugin}))
         (self.dir / "package.json").write_text(json.dumps({"version": package or plugin}))
-        (self.dir / "pyproject.toml").write_text(pyproject(project or plugin))
+        (self.dir / INIT).parent.mkdir(parents=True, exist_ok=True)
+        (self.dir / INIT).write_text(init_py(project or plugin))
 
     def commit_version(self, version, sections=None, message=None):
         """Commit the three manifests at `version` and a changelog with `sections`."""
@@ -148,7 +152,7 @@ def test_the_current_version_has_a_changelog_section():
 def test_the_changelog_has_unreleased_and_the_four_versions_in_order():
     text = (ROOT / "CHANGELOG.md").read_text()
     positions = [text.index(h) for h in (
-        "## [Unreleased]", "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
+        "## [Unreleased]", "## [0.6.0] - ", "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
         "## [0.2.0] - 2026-12-16", "## [0.1.0] - 2026-12-15")]
     assert positions == sorted(positions)
     assert "## [0.0.1]" not in text
@@ -159,7 +163,8 @@ def test_the_three_manifests_of_the_checkout_agree():
     out = run_in_checkout("manifests")
     assert out.returncode == 0, out.stderr
     assert "are all at" in out.stdout
-    assert "pyproject.toml" in out.stdout
+    assert INIT in out.stdout
+    assert "pyproject.toml" not in out.stdout
 
 
 def test_publish_dry_run_in_the_checkout_lists_the_current_version_and_creates_nothing():
@@ -191,8 +196,8 @@ def test_manifests_that_agree_pass(repo):
     "kwargs, culprit",
     [
         ({"package": "0.1.0"}, "package.json has 0.1.0"),
-        ({"project": "0.1.0"}, "pyproject.toml has 0.1.0"),
-        ({"package": "0.3.0", "project": "0.1.0"}, "pyproject.toml has 0.1.0"),
+        ({"project": "0.1.0"}, f"{INIT} has 0.1.0"),
+        ({"package": "0.3.0", "project": "0.1.0"}, f"{INIT} has 0.1.0"),
     ],
 )
 def test_manifests_that_disagree_fail(repo, kwargs, culprit):
@@ -203,17 +208,50 @@ def test_manifests_that_disagree_fail(repo, kwargs, culprit):
     assert culprit in out.stderr
 
 
-@pytest.mark.parametrize("name", ["package.json", "pyproject.toml"])
-@pytest.mark.parametrize("broken", ["{}", "not json", '{"version": 2}', "[project]\nname = 'x'\n"])
-def test_a_manifest_without_a_readable_version_fails(repo, name, broken):
+@pytest.mark.parametrize("broken", ["{}", "not json", '{"version": 2}'])
+def test_a_json_manifest_without_a_readable_version_fails(repo, broken):
     repo.write_manifests("0.2.0")
-    (repo.dir / name).write_text(broken)
+    (repo.dir / "package.json").write_text(broken)
     out = repo.tool("manifests", check=False)
     assert out.returncode == 1
-    assert f"{name} has no version" in out.stderr
+    assert "package.json has no version" in out.stderr
 
 
-@pytest.mark.parametrize("name", ["package.json", "pyproject.toml", ".claude-plugin/plugin.json"])
+@pytest.mark.parametrize("broken", [
+    "",
+    "def (:\n",  # not Python
+    "x = 1\n",  # no __version__
+    "__version__ = 2\n",  # not a string
+    "from other import __version__\n",  # not a literal
+    "import importlib.metadata\n__version__ = importlib.metadata.version('x')\n",  # a lookup, not a literal
+])
+def test_an_init_without_a_version_literal_fails(repo, broken):
+    repo.write_manifests("0.2.0")
+    (repo.dir / INIT).write_text(broken)
+    out = repo.tool("manifests", check=False)
+    assert out.returncode == 1
+    assert f"{INIT} has no version" in out.stderr
+
+
+def test_the_init_is_read_without_importing_it(repo):
+    repo.write_manifests("0.2.0")
+    (repo.dir / INIT).write_text(
+        'raise SystemExit("imported")\n__version__: str = "0.2.0"\n')
+    out = repo.tool("manifests")
+    assert "are all at 0.2.0" in out.stdout
+
+
+def test_an_init_that_disagrees_with_plugin_json_fails(repo):
+    repo.write_manifests("0.2.0")
+    (repo.dir / INIT).write_text('__version__ = "0.1.9"\n')
+    out = repo.tool("manifests", check=False)
+    assert out.returncode == 1
+    assert "disagree" in out.stderr
+    assert f"{INIT} has 0.1.9" in out.stderr
+    assert ".claude-plugin/plugin.json has 0.2.0" in out.stderr
+
+
+@pytest.mark.parametrize("name", ["package.json", INIT, ".claude-plugin/plugin.json"])
 def test_a_missing_manifest_fails(repo, name):
     repo.write_manifests("0.2.0")
     (repo.dir / name).unlink()

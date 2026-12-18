@@ -1,21 +1,46 @@
+[build-system]
+# 77 is the first setuptools that accepts the SPDX string form `license = "Apache-2.0"`
+# used below (the same as the other INGEOTEC packages, CompStats and EvoDAG).
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "bib-curator"
-version = "0.5.0"
-description = "Curates the bibliography of a LaTeX manuscript: find, add, verify, enrich, and prune BibTeX entries."
+description = "Curate the bibliography of a LaTeX or Pandoc/Quarto manuscript: find, add, verify, enrich and prune BibTeX entries, from the command line, as an agent plugin or as a Python library."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [{ name = "INGEOTEC" }]
-keywords = ["bibtex", "latex", "bibliography", "citations", "doi"]
+keywords = ["bibtex", "latex", "pandoc", "quarto", "bibliography", "citations", "doi"]
+# The version is the literal `__version__` of src/bib_curator/__init__.py (see
+# [tool.setuptools.dynamic]). bibtexparser 2.x is a different API: stay on 1.x, but
+# with a range, so that an exact pin does not conflict with the packages that use it.
+dynamic = ["version"]
 dependencies = [
-    "bibtexparser==1.4.4",
+    "bibtexparser>=1.4.4,<2",
     "pyyaml>=6",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+    "Typing :: Typed",
 ]
 
 [project.urls]
-Homepage = "https://github.com/INGEOTEC/bib-curator"
+Homepage = "https://ingeotec.github.io/bib-curator/"
+Documentation = "https://ingeotec.github.io/bib-curator/"
 Repository = "https://github.com/INGEOTEC/bib-curator"
+Issues = "https://github.com/INGEOTEC/bib-curator/issues"
+Changelog = "https://github.com/INGEOTEC/bib-curator/blob/main/CHANGELOG.md"
 
 [project.scripts]
 bib-curator = "bib_curator.cli:main"
@@ -23,12 +48,17 @@ bib-curator = "bib_curator.cli:main"
 [dependency-groups]
 dev = ["pytest"]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[tool.setuptools.dynamic]
+version = { attr = "bib_curator.__version__" }
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/bib_curator"]
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bib_curator = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

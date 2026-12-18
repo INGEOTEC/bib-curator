@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import BibCuratorError, bib, titles
@@ -81,24 +82,54 @@ def compare(old_entries: list[dict], new_entries: list[dict]):
     return deleted, renamed
 
 
-def check(bib_path, ref: str | None, configured: str | None = None) -> int:
+@dataclass
+class Result:
+    """What :func:`compare_with_ref` found."""
+
+    ref: str  # the git ref the file was compared with
+    exists: bool  # whether the file exists at the ref (if not, there is nothing to guard)
+    old_count: int = 0  # entries at the ref
+    deleted: list[str] = field(default_factory=list)  # keys that are gone
+    renamed: list[tuple[str, str]] = field(default_factory=list)  # (old key, new key)
+    added: int = 0  # entries that are new (renames not counted)
+
+    @property
+    def ok(self) -> bool:
+        return not self.deleted and not self.renamed
+
+
+def compare_with_ref(bib_path, ref: str | None = None, configured: str | None = None) -> Result:
+    """Compare ``bib_path`` with the same file at a git ref; nothing is printed.
+
+    ``ref`` defaults to ``configured``, else the branch ``origin/HEAD`` points to,
+    else ``main``. Raises :class:`BibCuratorError` for an unknown ref or when git
+    is not installed.
+    """
     bib_path = Path(bib_path)
     ref = ref or default_ref(bib_path.resolve().parent, configured)
     text = old_text(bib_path, ref)
     if text is None:
-        print(f"{bib_path} does not exist at {ref}: nothing to guard")
-        return 0
+        return Result(ref, exists=False)
     old_entries = bib.loads_bibliography(text).entries
     new_entries = bib.load_bibliography(bib_path).entries
     deleted, renamed = compare(old_entries, new_entries)
-    for old, new in renamed:
-        print(f"RENAMED {old} -> {new}")
-    for key in deleted:
-        print(f"DELETED {key}")
     added = len({e["ID"] for e in new_entries} - {e["ID"] for e in old_entries}) - len(renamed)
-    print(f"\ncompared with {ref}: {len(old_entries)} entries there, {len(deleted)} deleted, "
-          f"{len(renamed)} renamed, {max(added, 0)} added")
-    return 1 if deleted or renamed else 0
+    return Result(ref, True, len(old_entries), deleted, renamed, max(added, 0))
+
+
+def check(bib_path, ref: str | None, configured: str | None = None) -> int:
+    bib_path = Path(bib_path)
+    result = compare_with_ref(bib_path, ref, configured)
+    if not result.exists:
+        print(f"{bib_path} does not exist at {result.ref}: nothing to guard")
+        return 0
+    for old, new in result.renamed:
+        print(f"RENAMED {old} -> {new}")
+    for key in result.deleted:
+        print(f"DELETED {key}")
+    print(f"\ncompared with {result.ref}: {result.old_count} entries there, {len(result.deleted)} deleted, "
+          f"{len(result.renamed)} renamed, {result.added} added")
+    return 0 if result.ok else 1
 
 
 def run(args) -> int:
