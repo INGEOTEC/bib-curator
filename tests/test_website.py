@@ -373,3 +373,10 @@ def test_python_dash_m_is_in_the_readme_and_the_install_page():
     line = "python -m bib_curator --help    # same as: bib-curator --help"
     assert line in README
     assert line in page("pages/install.qmd")
+
+
+def test_api_keys_docs_show_python_dash_m_and_uvx_forms():
+    # Added by review fix-1 (issue #28): these lines used to show only the git+https form.
+    for text in (page("pages/api-keys.qmd"), README):
+        assert "python -m bib_curator keys set" in text
+        assert "uvx bib-curator keys set" in text

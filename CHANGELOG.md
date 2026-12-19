@@ -21,6 +21,9 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
   API and API keys. The GitHub README stays about the plugin. On the website,
   *Python library* is now *Python package* and starts with installation and the
   command line.
+- The API keys documentation (README, README-pypi and the website) now shows
+  `python -m bib_curator keys set` and `uvx bib-curator keys set`, next to
+  `bib-curator keys set`.
 
 ## [0.6.0] - 2026-12-18
 

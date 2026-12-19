@@ -57,3 +57,9 @@ def test_it_has_no_relative_links():
 def test_it_mentions_the_plugin_only_briefly():
     for needle in ("/plugin install", "copilot plugin install", "/bib-curator:init"):
         assert needle not in TEXT, needle
+
+
+def test_api_keys_block_shows_python_dash_m_and_uvx_forms():
+    # Added by review fix-1 (issue #28).
+    assert "python -m bib_curator keys set" in TEXT
+    assert "uvx bib-curator keys set" in TEXT
