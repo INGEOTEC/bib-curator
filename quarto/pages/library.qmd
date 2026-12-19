@@ -1,13 +1,41 @@
 ---
-title: "Python library"
+title: "Python package"
 ---
 
-bib-curator is a Python package as well as a command line and a plugin, so that
-other programs can use what it does. Install it from PyPI:
+The package `bib-curator` on PyPI gives you a command line and a Python API. The
+plugin runs this same command line, so everything the plugin does you can also do
+from a terminal, in CI or from your own programs.
+
+## Install {#install}
 
 ```bash
-pip install bib-curator       # or: uv add bib-curator
+pip install bib-curator
+uv add bib-curator              # in a uv project
+pipx install bib-curator        # the command line only, in its own environment
+uvx bib-curator --help          # runs it without installing it
 ```
+
+It needs Python 3.11 or newer, and `git` for the `guard` check.
+
+## Command line {#command-line}
+
+Two equivalent interfaces:
+
+```bash
+bib-curator --help
+python -m bib_curator --help    # the same, through the interpreter of the environment
+```
+
+```bash
+bib-curator verify paper.tex refs.bib
+bib-curator add 10.1038/nature14539 --reason "deep learning survey" --bib refs.bib
+bib-curator find "legal information retrieval" --from-year 2020
+```
+
+With the files given as arguments the command line needs no configuration file.
+Every subcommand is in the table of [the subcommands](usage.qmd#subcommands).
+
+## Python API {#python-api}
 
 Everything is in `bib_curator.api`:
 

@@ -46,6 +46,19 @@ def test_console_script_module_runs():
     assert result.stdout.strip() == f"bib-curator {bib_curator.__version__}"
 
 
+def test_python_dash_m_package_runs():
+    result = subprocess.run(
+        [sys.executable, "-m", "bib_curator", "--version"], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == f"bib-curator {bib_curator.__version__}"
+
+
+def test_python_dash_m_package_without_subcommand_exits_2():
+    result = subprocess.run([sys.executable, "-m", "bib_curator"], capture_output=True, text=True)
+    assert result.returncode == 2
+    assert "prune" in result.stderr
+
+
 def test_config_is_listed(capsys):
     with pytest.raises(SystemExit):
         main(["--help"])

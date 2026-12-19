@@ -1,7 +1,7 @@
 # What the source distribution holds: the package, and the files PyPI shows with it.
 # The plugin (commands/, hooks/, opencode/, skills/), the website, the workflows and
 # the tests are not part of the library: the tests read the plugin's files.
-include README.md LICENSE NOTICE CHANGELOG.md
+include README.md README-pypi.md LICENSE NOTICE CHANGELOG.md
 prune commands
 prune hooks
 prune opencode

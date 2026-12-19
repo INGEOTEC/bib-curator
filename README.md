@@ -139,6 +139,13 @@ uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help
 
 or, from a clone, `uv run bib-curator --help`.
 
+Once installed, the CLI can also be run through Python, with the interpreter
+of the environment where bib-curator is installed:
+
+```bash
+python -m bib_curator --help    # same as: bib-curator --help
+```
+
 To use bib-curator as a Python library, add it to your project with
 `pip install bib-curator` or `uv add bib-curator` (see
 [Use as a Python library](#use-as-a-python-library)).
@@ -357,7 +364,10 @@ Set them **yourself, in a terminal**; the value is read from standard input (a
 hidden prompt), never from the command line:
 
 ```bash
-bib-curator keys set OPENALEX_API_KEY      # or: uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator keys set OPENALEX_API_KEY
+bib-curator keys set OPENALEX_API_KEY      # the value is asked for, hidden
+python -m bib_curator keys set OPENALEX_API_KEY            # the same, through Python
+uvx bib-curator keys set OPENALEX_API_KEY                  # without installing it (PyPI release)
+uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator keys set OPENALEX_API_KEY   # an unreleased commit
 bib-curator keys list                      # where each one comes from; values masked
 bib-curator keys unset S2_API_KEY
 bib-curator keys path

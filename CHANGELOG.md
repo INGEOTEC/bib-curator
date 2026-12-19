@@ -6,6 +6,25 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+### Added
+
+- **`python -m bib_curator`** runs the command line (`src/bib_curator/__main__.py`),
+  the same as the `bib-curator` script, so the CLI can be used from the Python
+  interpreter of any environment where the package is installed.
+
+### Changed
+
+- **PyPI shows a description written for the Python package** (`README-pypi.md`):
+  installation, the command line (`bib-curator` and `python -m bib_curator`), the
+  API and API keys. The GitHub README stays about the plugin. On the website,
+  *Python library* is now *Python package* and starts with installation and the
+  command line.
+- The API keys documentation (README, README-pypi and the website) now shows
+  `python -m bib_curator keys set` and `uvx bib-curator keys set`, next to
+  `bib-curator keys set`.
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
