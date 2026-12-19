@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.6.0"
-SDIST_FILES = {"README.md", "LICENSE", "NOTICE", "CHANGELOG.md", "pyproject.toml",
+VERSION = "0.7.0"
+SDIST_FILES = {"README.md", "README-pypi.md", "LICENSE", "NOTICE", "CHANGELOG.md", "pyproject.toml",
                "MANIFEST.in", "PKG-INFO", "setup.cfg"}  # the last three are generated
 EXCLUDED = ("commands", "opencode", "hooks", "skills", "scripts", "quarto", "tests", ".github",
             ".claude-plugin")
@@ -64,7 +64,7 @@ def test_the_files_are_named_after_the_version(dist):
 
 def test_the_wheel_has_the_package_and_py_typed(wheel_names):
     assert "bib_curator/py.typed" in wheel_names
-    for name in ("__init__", "api", "cli", "http", "bib"):
+    for name in ("__init__", "__main__", "api", "cli", "http", "bib"):
         assert f"bib_curator/{name}.py" in wheel_names
     assert "bib_curator/commands/guard.py" in wheel_names
     assert "bib_curator/sources/crossref.py" in wheel_names
@@ -135,7 +135,8 @@ def test_the_metadata_has_the_classifiers_and_the_urls(metadata):
 def test_the_readme_on_pypi_has_no_relative_image_paths(metadata):
     assert "raw.githubusercontent.com/INGEOTEC/bib-curator/main/quarto/logo/bib-curator-logo.svg" in metadata
     assert not re.search(r"""(?:src|srcset)=["'](?!https?://)""", metadata)
-    assert "Use as a Python library" in metadata
+    assert "python -m bib_curator" in metadata
+    assert "/bib-curator:init" not in metadata
 
 
 def test_the_installed_package_reports_the_version(dist, tmp_path):
@@ -151,6 +152,10 @@ def test_the_installed_package_reports_the_version(dist, tmp_path):
     assert version == VERSION and where.startswith(str(tmp_path))
     out = subprocess.run([sys.executable, "-m", "bib_curator.cli", "--version"], capture_output=True,
                          text=True, env=env, cwd=tmp_path)
+    assert out.stdout.strip() == f"bib-curator {VERSION}"
+    out = subprocess.run([sys.executable, "-m", "bib_curator", "--version"], capture_output=True,
+                         text=True, env=env, cwd=tmp_path)
+    assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == f"bib-curator {VERSION}"
 
 

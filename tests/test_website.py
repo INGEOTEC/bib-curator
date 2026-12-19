@@ -359,3 +359,17 @@ def test_the_python_package_points_at_the_site():
     urls = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["urls"]
     assert urls["Homepage"] == urls["Documentation"] == SITE_URL
     assert urls["Repository"] == "https://github.com/INGEOTEC/bib-curator"
+
+
+def test_the_python_package_page_and_its_navbar_entry():
+    library = page("pages/library.qmd")
+    assert 'title: "Python package"' in library
+    assert "python -m bib_curator" in library
+    assert "usage.qmd#subcommands" in library
+    assert "text: Python package" in (QUARTO / "_quarto.yml").read_text()
+
+
+def test_python_dash_m_is_in_the_readme_and_the_install_page():
+    line = "python -m bib_curator --help    # same as: bib-curator --help"
+    assert line in README
+    assert line in page("pages/install.qmd")

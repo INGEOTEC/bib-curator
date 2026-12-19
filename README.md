@@ -139,6 +139,13 @@ uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help
 
 or, from a clone, `uv run bib-curator --help`.
 
+Once installed, the CLI can also be run through Python, with the interpreter
+of the environment where bib-curator is installed:
+
+```bash
+python -m bib_curator --help    # same as: bib-curator --help
+```
+
 To use bib-curator as a Python library, add it to your project with
 `pip install bib-curator` or `uv add bib-curator` (see
 [Use as a Python library](#use-as-a-python-library)).

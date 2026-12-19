@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "bib-curator"
 description = "Curate the bibliography of a LaTeX or Pandoc/Quarto manuscript: find, add, verify, enrich and prune BibTeX entries, from the command line, as an agent plugin or as a Python library."
-readme = "README.md"
+readme = "README-pypi.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"

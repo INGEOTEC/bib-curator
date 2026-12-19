@@ -4,7 +4,7 @@
 # (``[tool.setuptools.dynamic]`` in pyproject.toml) and so does
 # ``.github/scripts/release.py``. It is the one place the Python package's version
 # lives; the plugin's ``.claude-plugin/plugin.json`` and ``package.json`` carry the same.
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 PROJECT_URL = "https://github.com/INGEOTEC/bib-curator"
 
