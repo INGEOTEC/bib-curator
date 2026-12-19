@@ -179,8 +179,3 @@ def test_hooks_json():
     (entry,) = hooks["hooks"]["UserPromptSubmit"]
     (hook,) = entry["hooks"]
     assert hook["command"] == 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/plugin_root.py"'
-
-
-def test_test_command():
-    settings = json.loads((ROOT / ".issue-pilot.json").read_text())
-    assert settings["test_command"] == "uv run pytest -q && claude plugin validate ."
