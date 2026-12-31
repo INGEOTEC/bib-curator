@@ -164,8 +164,8 @@ def test_versions_are_equal():
     assert "version" not in pyproject["project"]
     assert pyproject["project"]["dynamic"] == ["version"]
     assert pyproject["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "bib_curator.__version__"}
-    assert plugin["version"] == codex["version"] == package["version"] == literal.group(1) == "0.7.0"
-    assert bib_curator.__version__ == "0.7.0"
+    assert plugin["version"] == codex["version"] == package["version"] == literal.group(1) == "0.8.0"
+    assert bib_curator.__version__ == "0.8.0"
 
 
 def test_codex_manifest_exposes_the_commands_and_bib_entry_once():

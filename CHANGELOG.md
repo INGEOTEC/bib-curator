@@ -6,8 +6,13 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 
+- A Codex plugin with all eight bib-curator commands and the `bib-entry`
+  editing rules. The skills are generated from the shared Markdown and ship
+  ready to use.
 - Local Codex CLI installation instructions, skill examples and a reproducible
   CLI smoke test.
 

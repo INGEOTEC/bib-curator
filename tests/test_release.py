@@ -152,10 +152,11 @@ def test_the_current_version_has_a_changelog_section():
     assert run_in_checkout("notes", version).returncode == 0
 
 
-def test_the_changelog_has_unreleased_and_the_four_versions_in_order():
+def test_the_changelog_has_unreleased_and_the_versions_in_order():
     text = (ROOT / "CHANGELOG.md").read_text()
     positions = [text.index(h) for h in (
-        "## [Unreleased]", "## [0.7.0] - ", "## [0.6.0] - ", "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
+        "## [Unreleased]", "## [0.8.0] - ", "## [0.7.0] - ", "## [0.6.0] - ",
+        "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
         "## [0.2.0] - 2026-12-16", "## [0.1.0] - 2026-12-15")]
     assert positions == sorted(positions)
     assert "## [0.0.1]" not in text
@@ -175,7 +176,11 @@ def test_publish_dry_run_in_the_checkout_lists_the_current_version_and_creates_n
     tags_before = subprocess.run(
         ["git", "tag", "-l"], cwd=ROOT, capture_output=True, text=True
     ).stdout
-    version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    # The release planner takes its version from HEAD, including during a bump.
+    manifest = subprocess.check_output(
+        ["git", "show", "HEAD:.claude-plugin/plugin.json"], cwd=ROOT, text=True
+    )
+    version = json.loads(manifest)["version"]
     out = run_in_checkout("publish", "--dry-run")
     assert out.returncode == 0, out.stderr
     if f"v{version}" in tags_before.split():  # once the release exists

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 SDIST_FILES = {"README.md", "README-pypi.md", "LICENSE", "NOTICE", "CHANGELOG.md", "pyproject.toml",
                "MANIFEST.in", "PKG-INFO", "setup.cfg"}  # the last three are generated
 EXCLUDED = ("commands", "codex", "opencode", "hooks", "skills", "scripts", "quarto", "tests", ".github",

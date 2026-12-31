@@ -1,6 +1,6 @@
 {
   "name": "bib-curator",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Find, add, verify, enrich and prune BibTeX references for LaTeX, Pandoc and Quarto manuscripts, and review plain-text bibliographies.",
   "author": {
     "name": "INGEOTEC",
