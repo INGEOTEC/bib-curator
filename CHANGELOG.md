@@ -6,6 +6,11 @@ follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Local Codex CLI installation instructions, skill examples and a reproducible
+  CLI smoke test.
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

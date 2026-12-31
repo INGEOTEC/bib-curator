@@ -63,6 +63,66 @@ JavaScript with no dependencies) registers the same commands, rendered from
 `/bib-curator/prune`, `/bib-curator/review` and `/bib-curator/bug`. Open a new session after installing. Nothing is published
 to npm.
 
+## Codex CLI {#codex-cli}
+
+Install locally from a bib-curator checkout. Use a signed-in Codex CLI with
+`uvx`, Python 3.11 or newer, and `git` on its `PATH`. From the root of the
+checkout, create a marketplace just for this copy:
+
+```bash
+BIB_CURATOR_MARKET=$(mktemp -d "${TMPDIR:-/tmp}/bib-curator-market.XXXXXX")
+mkdir -p "$BIB_CURATOR_MARKET/.agents/plugins" "$BIB_CURATOR_MARKET/plugins/bib-curator"
+git archive HEAD | tar -xf - -C "$BIB_CURATOR_MARKET/plugins/bib-curator"
+cat > "$BIB_CURATOR_MARKET/.agents/plugins/marketplace.json" <<'JSON'
+{
+  "name": "bib-curator-local",
+  "plugins": [{
+    "name": "bib-curator",
+    "source": {"source": "local", "path": "./plugins/bib-curator"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Productivity"
+  }]
+}
+JSON
+codex plugin marketplace add "$BIB_CURATOR_MARKET"
+codex plugin add bib-curator@bib-curator-local
+```
+
+Keep the marketplace directory while this copy is registered. These commands
+install the checkout's committed files from a local directory. They require no
+public Codex marketplace listing.
+
+Start a new Codex session in the manuscript directory. Type `$` to select a
+skill and enter its arguments in the prompt. Quote paths with spaces.
+
+| Prompt | What it does |
+| --- | --- |
+| `$bib-curator-init` | Proposes and writes `.bib-curator.json` after you choose the settings. |
+| `$bib-curator-verify --only cite-order` | Checks citation order in the configured manuscripts. |
+| `$bib-curator-find "legal information retrieval" --limit 5` | Finds candidate references. |
+| `$bib-curator-add 10.1038/nature14539 --reason "Background reading" --dry-run` | Previews an entry built from a DOI. |
+| `$bib-curator-abstracts "full refs.bib" "refs with abstracts.bib"` | Writes a copy with abstracts filled in. |
+| `$bib-curator-prune "main paper.tex" "full refs.bib" "cited refs.bib" --order appearance` | Writes cited entries to a separate bibliography. |
+| `$bib-curator-review "review copy.md" --no-abstracts` | Reviews a plain-text bibliography without project configuration. |
+| `$bib-curator-bug` | Drafts a public issue after a failure and asks before sending. |
+
+Use `$bib-entry` for the bibliography editing rules. If `verify` reports a
+missing configuration, run `$bib-curator-init` in that manuscript directory.
+If a source needs a [key](api-keys.qmd), set it yourself in a terminal with
+`uvx bib-curator keys set NAME`. Keep keys out of prompts and the project.
+
+If the skills are absent, confirm that `codex plugin add` succeeded and start a
+fresh session. If the CLI cannot start, check `uvx --version` and
+`python3 --version` in the same terminal. The first CLI call may need network
+access to fetch Python dependencies. To remove this local registration:
+
+```bash
+codex plugin remove bib-curator@bib-curator-local
+codex plugin marketplace remove bib-curator-local
+```
+
+You can then delete the temporary marketplace directory.
+
 ## The CLI alone {#the-cli-alone}
 
 From [PyPI](https://pypi.org/project/bib-curator/):

@@ -9,6 +9,7 @@ the way the plugin checks a `.bib`, and says which references **cannot be found*
 
 ```
 /bib-curator:review paper.md          # in your agent (/bib-curator/review in opencode)
+$bib-curator-review paper.md         # in the Codex CLI prompt
 bib-curator references paper.md       # only parse the list, offline
 bib-curator review paper.md           # from a terminal
 ```

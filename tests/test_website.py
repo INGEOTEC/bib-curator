@@ -33,6 +33,8 @@ INSTALL_LINES = [
     "copilot plugin marketplace add INGEOTEC/plugins",
     "copilot plugin install bib-curator@ingeotec",
     "opencode plugin add git+https://github.com/INGEOTEC/bib-curator",
+    "codex plugin marketplace add",
+    "codex plugin add bib-curator@bib-curator-local",
     "uvx --from git+https://github.com/INGEOTEC/bib-curator bib-curator --help",
     "pip install bib-curator",
     "uvx bib-curator --help",
@@ -42,6 +44,7 @@ HOST_LINKS = {
     "Claude Code": "https://claude.com/product/claude-code",
     "GitHub Copilot CLI": "https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli",
     "opencode": "https://opencode.ai",
+    "Codex CLI": "https://developers.openai.com/codex/cli",
 }
 SITE_URL = "https://ingeotec.github.io/bib-curator/"
 
@@ -201,7 +204,7 @@ def test_install_page_has_every_install_line_and_so_does_the_readme():
 
 def test_install_page_has_a_section_for_each_way_to_install():
     anchors = anchors_of(PAGES / "install.qmd")
-    for anchor in ("requirements", "claude-code", "github-copilot-cli", "opencode", "the-cli-alone"):
+    for anchor in ("requirements", "claude-code", "github-copilot-cli", "opencode", "codex-cli", "the-cli-alone"):
         assert anchor in anchors
 
 
@@ -211,6 +214,13 @@ def test_every_command_is_on_the_usage_page():
     assert stems
     for stem in stems:
         assert f"/bib-curator:{stem}" in usage, stem
+
+
+def test_codex_cli_examples_cover_every_plugin_command():
+    for text in (README, page("pages/install.qmd")):
+        skills = re.findall(r"(?m)^\| `\$bib-curator-([a-z]+)[ `]", text)
+        assert sorted(skills) == sorted(path.stem for path in (ROOT / "commands").glob("*.md"))
+        assert "`$bib-entry`" in text
 
 
 def test_every_cli_subcommand_of_the_readme_is_on_the_usage_page():
@@ -234,7 +244,7 @@ def test_every_cli_subcommand_is_documented():
         assert re.search(r"(?m)^\| `%s[ `\\]" % re.escape(name), usage), name
 
 
-def test_home_page_lead_and_the_readme_name_the_three_hosts_with_their_links():
+def test_home_page_lead_and_the_readme_name_the_hosts_with_their_links():
     home = page("index.qmd")
     lead = home.split("::: {.home-lead}", 1)[1].split(":::", 1)[0]
     flat_lead = re.sub(r"\s+", " ", lead)
@@ -251,6 +261,7 @@ def test_home_page_shows_the_install_line_of_each_host():
         "/plugin install bib-curator@ingeotec",
         "copilot plugin install bib-curator@ingeotec",
         "opencode plugin add git+https://github.com/INGEOTEC/bib-curator",
+        "codex plugin add bib-curator@bib-curator-local",
     ):
         assert line in home
 

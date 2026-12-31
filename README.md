@@ -31,8 +31,8 @@ life of a reference. The manuscript can be LaTeX (`.tex`) or Pandoc/Quarto
 
 Everything is a Python command-line tool, `bib-curator`, with tests; the
 plugin's commands on each host are thin prompts around it. It runs in
-**Claude Code**, **GitHub Copilot CLI** and **opencode**, from a terminal, in CI,
-and as an issue-pilot `test_command`.
+**Claude Code**, **GitHub Copilot CLI**, **opencode** and **Codex CLI**, from a
+terminal, in CI, and as an issue-pilot `test_command`.
 
 ## Getting started
 
@@ -43,8 +43,9 @@ and as an issue-pilot `test_command`.
    /bib-curator:init
    ```
 
-   (`/bib-curator/init` in opencode.) It looks at the project, proposes which
-   `.tex` goes with which `.bib`, asks you which manuscripts and checks to use,
+   (`/bib-curator/init` in opencode, `$bib-curator-init` in Codex CLI.) It looks
+   at the project, proposes which `.tex` goes with which `.bib`, asks you which
+   manuscripts and checks to use,
    the git reference the `guard` check compares with, and whether
    `.bib-curator.json` is versioned or kept out of git, and writes the file. It
    never commits or pushes it.
@@ -121,6 +122,67 @@ from `commands/*.md`. In opencode they are spelled **with a `/`**:
 `/bib-curator/abstracts`, `/bib-curator/prune`, `/bib-curator/review` and
 `/bib-curator/bug`. Open a new session after
 installing. Nothing is published to npm.
+
+### Codex CLI
+
+Install locally from a bib-curator checkout. Use a signed-in Codex CLI with
+`uvx`, Python 3.11 or newer, and `git` on its `PATH`. From the root of the
+checkout, create a marketplace just for this copy:
+
+```bash
+BIB_CURATOR_MARKET=$(mktemp -d "${TMPDIR:-/tmp}/bib-curator-market.XXXXXX")
+mkdir -p "$BIB_CURATOR_MARKET/.agents/plugins" "$BIB_CURATOR_MARKET/plugins/bib-curator"
+git archive HEAD | tar -xf - -C "$BIB_CURATOR_MARKET/plugins/bib-curator"
+cat > "$BIB_CURATOR_MARKET/.agents/plugins/marketplace.json" <<'JSON'
+{
+  "name": "bib-curator-local",
+  "plugins": [{
+    "name": "bib-curator",
+    "source": {"source": "local", "path": "./plugins/bib-curator"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Productivity"
+  }]
+}
+JSON
+codex plugin marketplace add "$BIB_CURATOR_MARKET"
+codex plugin add bib-curator@bib-curator-local
+```
+
+Keep the marketplace directory while this copy is registered. These commands
+install the checkout's committed files from a local directory. They require no
+public Codex marketplace listing.
+
+Start a new Codex session in the manuscript directory. Type `$` to select a
+skill and enter its arguments in the prompt. Quote paths with spaces.
+
+| Prompt | What it does |
+| --- | --- |
+| `$bib-curator-init` | Proposes and writes `.bib-curator.json` after you choose the settings. |
+| `$bib-curator-verify --only cite-order` | Checks citation order in the configured manuscripts. |
+| `$bib-curator-find "legal information retrieval" --limit 5` | Finds candidate references. |
+| `$bib-curator-add 10.1038/nature14539 --reason "Background reading" --dry-run` | Previews an entry built from a DOI. |
+| `$bib-curator-abstracts "full refs.bib" "refs with abstracts.bib"` | Writes a copy with abstracts filled in. |
+| `$bib-curator-prune "main paper.tex" "full refs.bib" "cited refs.bib" --order appearance` | Writes cited entries to a separate bibliography. |
+| `$bib-curator-review "review copy.md" --no-abstracts` | Reviews a plain-text bibliography without project configuration. |
+| `$bib-curator-bug` | Drafts a public issue after a failure and asks before sending. |
+
+Use `$bib-entry` for the bibliography editing rules. If `verify` reports a
+missing configuration, run `$bib-curator-init` in that manuscript directory.
+If a source needs a [key](#api-keys), set it yourself in a terminal with
+`uvx bib-curator keys set NAME`. Keep keys out of prompts and the project.
+
+If the skills are absent, confirm that `codex plugin add` succeeded and start a
+fresh session. If the CLI cannot start, check `uvx --version` and
+`python3 --version` in the same terminal. The first CLI call may need network
+access to fetch Python dependencies. To remove this local registration:
+
+```bash
+codex plugin remove bib-curator@bib-curator-local
+codex plugin marketplace remove bib-curator-local
+```
+
+You can then delete the temporary marketplace directory. See the contributor
+guide for [regeneration and smoke testing](CONTRIBUTING.md#codex-cli-smoke-test).
 
 ### The CLI alone
 
@@ -297,6 +359,7 @@ the way the plugin checks a `.bib`, and says which references **cannot be found*
 
 ```
 /bib-curator:review paper.md          # in your agent (/bib-curator/review in opencode)
+$bib-curator-review paper.md         # in the Codex CLI prompt
 bib-curator references paper.md       # only parse the list, offline
 bib-curator review paper.md           # from a terminal
 ```
@@ -444,24 +507,22 @@ service without its key works within the service's free limits.
 ## Reporting a bug
 
 When a command fails (a traceback, a wrong verdict, a check that refuses a valid
-entry), run this right after, in your agent. It is the same command in Claude Code,
-GitHub Copilot CLI and opencode:
+entry), invoke the skill or command in your agent.
 
 ```
 /bib-curator:bug                       # Claude Code and Copilot CLI (/bib-curator/bug in opencode)
 /bib-curator:bug the verdict for 10.1000/xyz is wrong     # with your own description
+$bib-curator-bug                       # in the Codex CLI prompt
 ```
 
 It needs no `.bib-curator.json`. It collects from the session the command that
 failed, the error output and the environment (the versions of bib-curator, your
 agent, Python and `uv`, and the operating system), drafts an issue in English and
-**shows you the exact title and body, and asks whether to send it**. Nothing
-leaves your machine before you choose *Send it*; *Change something* edits the
-draft and asks again, *Cancel* sends nothing. The question is asked with the
-host's own tool (`AskUserQuestion` in Claude Code, `ask_user` in Copilot CLI,
-`question` in opencode); in an unattended session (`claude -p`, `copilot -p`,
-`opencode run`) nobody can answer, so it never sends: it leaves the draft in a
-temporary file and stops.
+**shows you the exact title and body, and asks whether to send it**. The
+report is submitted only after you choose *Send it*. *Change something*
+edits the draft and asks again. *Cancel* keeps the draft local. The question
+uses the host's question tool when available. Interactive Codex CLI can ask
+in chat. An unattended session keeps the draft in a temporary file.
 
 The repository, [INGEOTEC/bib-curator](https://github.com/INGEOTEC/bib-curator),
 is **public**: what is sent is published and indexed. So the command removes from
