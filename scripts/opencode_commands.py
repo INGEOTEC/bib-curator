@@ -30,21 +30,27 @@ class CommandError(Exception):
     pass
 
 
-def split(path):
-    """(description line, body) of a command file; the body has no frontmatter."""
+def split_frontmatter(path):
+    """(frontmatter lines, body) of a command or skill file."""
     lines = path.read_text(encoding="utf-8").split("\n")
     if lines[0] != "---" or "---" not in lines[1:]:
         raise CommandError(f"{path} has no frontmatter")
     end = lines.index("---", 1)
-    description = [line for line in lines[1:end] if line.startswith("description:")]
+    return lines[1:end], "\n".join(lines[end + 1:]).lstrip("\n")
+
+
+def split(path):
+    """(description line, body) of a command file; the body has no frontmatter."""
+    frontmatter, body = split_frontmatter(path)
+    description = [line for line in frontmatter if line.startswith("description:")]
     if len(description) != 1:
         raise CommandError(f"{path} needs exactly one description line")
-    return description[0], "\n".join(lines[end + 1:]).lstrip("\n")
+    return description[0], body
 
 
-def description_text(line):
-    """The value of a ``description: ...`` line, unquoted as YAML would."""
-    value = line[len("description:"):].strip()
+def field_value(line):
+    """The value of a single-line frontmatter field, unquoted as YAML would."""
+    value = line.partition(":")[2].strip()
     if len(value) >= 2 and value[0] == value[-1] == '"':
         try:
             return json.loads(value)
@@ -73,7 +79,7 @@ def listing(directory, root):
     out = []
     for path in sorted(pathlib.Path(directory).glob("*.md")):
         description, head, body = instructions(path, root)
-        out.append({"name": path.stem, "description": description_text(description),
+        out.append({"name": path.stem, "description": field_value(description),
                     "body": "%s\n\n%s" % (head, body)})
     return out
 

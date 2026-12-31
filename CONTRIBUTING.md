@@ -51,9 +51,9 @@ uv run pytest -k review
 `claude plugin validate .` needs the Claude Code CLI, so it is part of the local
 command and not of CI. CI (`.github/workflows/ci.yml`) runs the suite on Python
 3.11 and 3.13 with Node.js 22, and a `manifests` job that checks the JSON
-manifests, the front matter of every command file, that `plugin.json`,
-`package.json` and `src/bib_curator/__init__.py` carry the same version and that the version
-has a section in `CHANGELOG.md`.
+manifests, the front matter of every command file, the generated Codex skills,
+and that both plugin manifests, `package.json` and `src/bib_curator/__init__.py`
+carry the same version with a section in `CHANGELOG.md`.
 
 Add a test for every change: the CLI in `tests/test_<command>.py`, the public
 Python API in `tests/test_api.py`, the package's build in `tests/test_packaging.py`, the plugin
@@ -132,16 +132,19 @@ session gets. Two habits pay off there:
   `tests/test_opencode_commands.py` pin what a command file must contain and what
   the rendering produces; a new command file needs both to pass, and an entry on
   the site's Usage page (`tests/test_website.py` checks it).
+- After updating a command or the shared `bib-entry` rules, run
+  `python3 scripts/codex_commands.py` and commit the resulting files under
+  `codex/skills/`. CI runs the renderer with `--check` to detect drift.
 
 ## Releasing
 
 1. In the pull request, add a `## [X.Y.Z] - YYYY-MM-DD` section to
-   `CHANGELOG.md` and bump the version in the three places it lives:
-   `.claude-plugin/plugin.json`, `package.json` (the opencode plugin's package)
+   `CHANGELOG.md` and bump the version in the four places it lives:
+   `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `package.json` (the opencode plugin's package)
    **and** `__version__` in `src/bib_curator/__init__.py` (a plain literal, which
    setuptools reads to build the Python package; `pyproject.toml` declares the
    version dynamic and has no copy). `uv.lock` does not record the version, so
-   there is nothing to lock. CI checks that the three agree and that the version
+   there is nothing to lock. CI checks that the four agree and that the version
    has a changelog section: otherwise the `manifests` job fails.
 2. Merge. The `Release` workflow (`.github/workflows/release.yml`) tags `vX.Y.Z`
    on the merge commit and publishes the GitHub release, titled

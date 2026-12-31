@@ -9,6 +9,7 @@ import bib_curator
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 COMMANDS = sorted((ROOT / "commands").glob("*.md"))
 SKILL = ROOT / "skills" / "bib-entry" / "SKILL.md"
+CODEX_MANIFEST = ROOT / ".codex-plugin" / "plugin.json"
 
 
 def frontmatter(path):
@@ -152,6 +153,7 @@ def test_keys_are_handed_to_the_user():
 
 def test_versions_are_equal():
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    codex = json.loads(CODEX_MANIFEST.read_text())
     package = json.loads((ROOT / "package.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     # The Python package's version is the literal in __init__.py, which setuptools reads:
@@ -162,8 +164,25 @@ def test_versions_are_equal():
     assert "version" not in pyproject["project"]
     assert pyproject["project"]["dynamic"] == ["version"]
     assert pyproject["tool"]["setuptools"]["dynamic"]["version"] == {"attr": "bib_curator.__version__"}
-    assert plugin["version"] == package["version"] == literal.group(1) == "0.7.0"
+    assert plugin["version"] == codex["version"] == package["version"] == literal.group(1) == "0.7.0"
     assert bib_curator.__version__ == "0.7.0"
+
+
+def test_codex_manifest_exposes_the_commands_and_bib_entry_once():
+    manifest = json.loads(CODEX_MANIFEST.read_text())
+    assert manifest["name"] == "bib-curator"
+    assert manifest["skills"] == "./codex/skills/"
+    assert "hooks" not in manifest
+    skill_dir = ROOT / manifest["skills"]
+    names = []
+    for path in skill_dir.rglob("SKILL.md"):
+        fields, _ = frontmatter(path)
+        assert path == skill_dir / fields["name"] / "SKILL.md"
+        assert set(fields) == {"name", "description"} and json.loads(fields["description"])
+        names.append(fields["name"])
+    expected = ["bib-entry", *(f"bib-curator-{command.stem}" for command in COMMANDS)]
+    assert sorted(names) == sorted(expected)
+    assert SKILL.is_file()
 
 
 def test_package_json():
