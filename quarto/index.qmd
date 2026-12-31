@@ -6,8 +6,9 @@ toc: false
 
 ::: {.home-lead}
 **bib-curator** is a plugin for [Claude Code](https://claude.com/product/claude-code),
-[GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli)
-and [opencode](https://opencode.ai) that looks after the references of a LaTeX
+[GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli),
+[opencode](https://opencode.ai) and [Codex CLI](https://developers.openai.com/codex/cli)
+that looks after the references of a LaTeX
 manuscript, or of a Pandoc or Quarto document with `@key` citations against a
 `.bib`. It finds references, adds them from a DOI or an arXiv identifier,
 verifies them against their source, fills in their abstracts, prunes what is not
@@ -41,7 +42,7 @@ Each command is described on the [Usage](pages/usage.qmd) page.
 
 ## Where it runs
 
-bib-curator works in three hosts, from a terminal, in CI and as an
+bib-curator works from a terminal, in CI and as an
 [issue-pilot](pages/issue-pilot.qmd) `test_command`.
 
 | Host | Installed with | Commands |
@@ -49,9 +50,10 @@ bib-curator works in three hosts, from a terminal, in CI and as an
 | [Claude Code](https://claude.com/product/claude-code) | [`/plugin install bib-curator@ingeotec`](pages/install.qmd#claude-code) | `/bib-curator:verify` |
 | [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/copilot-surfaces/copilot-cli) | [`copilot plugin install bib-curator@ingeotec`](pages/install.qmd#github-copilot-cli) | `/bib-curator:verify` |
 | [opencode](https://opencode.ai) | [`opencode plugin add git+https://github.com/INGEOTEC/bib-curator`](pages/install.qmd#opencode) | `/bib-curator/verify` |
+| [Codex CLI](https://developers.openai.com/codex/cli) | [`codex plugin add bib-curator@bib-curator-local`](pages/install.qmd#codex-cli) | `$bib-curator-verify` |
 
-The pages write the commands as `/bib-curator:<name>`; in opencode they are
-spelled `/bib-curator/<name>`, with a `/`.
+The pages write the commands as `/bib-curator:<name>`. Use
+`/bib-curator/<name>` in opencode and `$bib-curator-<name>` in Codex CLI.
 
 ## Design principles
 
@@ -60,8 +62,8 @@ spelled `/bib-curator/<name>`, with a `/`.
 ### A tested tool with thin prompts around it
 
 Everything is a Python command-line tool, `bib-curator`, with tests. The plugin's
-commands on each host are thin prompts that run it, so the three hosts behave the
-same and so does the bare command in a terminal.
+commands on each host are thin prompts that run the same tool you can use in a
+terminal.
 :::
 ::: {.pillar}
 ### Verified against the source

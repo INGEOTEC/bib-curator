@@ -1,9 +1,10 @@
 # What the source distribution holds: the package, and the files PyPI shows with it.
-# The plugin (commands/, hooks/, opencode/, skills/), the website, the workflows and
+# The plugin (commands/, hooks/, codex/, opencode/, skills/), the website, the workflows and
 # the tests are not part of the library: the tests read the plugin's files.
 include README.md README-pypi.md LICENSE NOTICE CHANGELOG.md
 prune commands
 prune hooks
+prune codex
 prune opencode
 prune skills
 prune scripts
@@ -11,4 +12,5 @@ prune quarto
 prune tests
 prune .github
 prune .claude-plugin
+prune .codex-plugin
 exclude uv.lock package.json .issue-pilot.json .gitignore

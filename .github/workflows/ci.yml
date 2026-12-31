@@ -36,8 +36,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: The plugin manifests must be valid JSON
         run: |
-          for f in .claude-plugin/*.json package.json; do
-            python3 -m json.tool "$f" > /dev/null && echo "ok: $f"
+          for f in .claude-plugin/*.json .codex-plugin/*.json package.json; do
+            python3 -m json.tool "$f" > /dev/null
+            echo "ok: $f"
           done
       - name: Every command file must have front matter with a description
         run: |
@@ -52,7 +53,9 @@ jobs:
               sys.exit("missing front matter or description: " + ", ".join(bad))
           print("ok: every command file has a description")
           PY
-      - name: package.json and src/bib_curator/__init__.py must have the version of plugin.json
+      - name: The installed Codex skills must match their sources
+        run: python3 scripts/codex_commands.py --check
+      - name: Plugin and package versions must agree
         run: python3 .github/scripts/release.py manifests
       - name: The version in plugin.json must have a CHANGELOG section
         run: |

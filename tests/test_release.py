@@ -27,6 +27,7 @@ def changelog(*versions):
 
 
 INIT = "src/bib_curator/__init__.py"
+CODEX_MANIFEST = ".codex-plugin/plugin.json"
 
 
 def init_py(version):
@@ -80,15 +81,17 @@ class Repo:
             assert out.returncode == 0, f"release.py {' '.join(args)} failed: {out.stderr}"
         return out
 
-    def write_manifests(self, plugin, package=None, project=None):
+    def write_manifests(self, plugin, package=None, project=None, codex=None):
         (self.dir / ".claude-plugin").mkdir(exist_ok=True)
         (self.dir / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": plugin}))
+        (self.dir / CODEX_MANIFEST).parent.mkdir(exist_ok=True)
+        (self.dir / CODEX_MANIFEST).write_text(json.dumps({"version": codex or plugin}))
         (self.dir / "package.json").write_text(json.dumps({"version": package or plugin}))
         (self.dir / INIT).parent.mkdir(parents=True, exist_ok=True)
         (self.dir / INIT).write_text(init_py(project or plugin))
 
     def commit_version(self, version, sections=None, message=None):
-        """Commit the three manifests at `version` and a changelog with `sections`."""
+        """Commit the version files and a changelog with the requested sections."""
         self.write_manifests(version)
         (self.dir / "CHANGELOG.md").write_text(changelog(*(sections or [version])))
         self._git("add", "-A")
@@ -149,21 +152,23 @@ def test_the_current_version_has_a_changelog_section():
     assert run_in_checkout("notes", version).returncode == 0
 
 
-def test_the_changelog_has_unreleased_and_the_four_versions_in_order():
+def test_the_changelog_has_unreleased_and_the_versions_in_order():
     text = (ROOT / "CHANGELOG.md").read_text()
     positions = [text.index(h) for h in (
-        "## [Unreleased]", "## [0.7.0] - ", "## [0.6.0] - ", "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
+        "## [Unreleased]", "## [0.8.0] - ", "## [0.7.0] - ", "## [0.6.0] - ",
+        "## [0.5.0] - 2026-12-17", "## [0.4.0] - 2026-12-16", "## [0.3.0] - 2026-12-16",
         "## [0.2.0] - 2026-12-16", "## [0.1.0] - 2026-12-15")]
     assert positions == sorted(positions)
     assert "## [0.0.1]" not in text
     assert "keepachangelog.com" in text
 
 
-def test_the_three_manifests_of_the_checkout_agree():
+def test_the_versions_in_the_checkout_agree():
     out = run_in_checkout("manifests")
     assert out.returncode == 0, out.stderr
     assert "are all at" in out.stdout
     assert INIT in out.stdout
+    assert CODEX_MANIFEST in out.stdout
     assert "pyproject.toml" not in out.stdout
 
 
@@ -171,7 +176,11 @@ def test_publish_dry_run_in_the_checkout_lists_the_current_version_and_creates_n
     tags_before = subprocess.run(
         ["git", "tag", "-l"], cwd=ROOT, capture_output=True, text=True
     ).stdout
-    version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    # The release planner takes its version from HEAD, including during a bump.
+    manifest = subprocess.check_output(
+        ["git", "show", "HEAD:.claude-plugin/plugin.json"], cwd=ROOT, text=True
+    )
+    version = json.loads(manifest)["version"]
     out = run_in_checkout("publish", "--dry-run")
     assert out.returncode == 0, out.stderr
     if f"v{version}" in tags_before.split():  # once the release exists
@@ -195,6 +204,7 @@ def test_manifests_that_agree_pass(repo):
 @pytest.mark.parametrize(
     "kwargs, culprit",
     [
+        ({"codex": "0.1.0"}, f"{CODEX_MANIFEST} has 0.1.0"),
         ({"package": "0.1.0"}, "package.json has 0.1.0"),
         ({"project": "0.1.0"}, f"{INIT} has 0.1.0"),
         ({"package": "0.3.0", "project": "0.1.0"}, f"{INIT} has 0.1.0"),
@@ -206,6 +216,14 @@ def test_manifests_that_disagree_fail(repo, kwargs, culprit):
     assert out.returncode == 1
     assert "disagree" in out.stderr
     assert culprit in out.stderr
+
+
+def test_a_missing_codex_manifest_fails(repo):
+    repo.write_manifests("0.2.0")
+    (repo.dir / CODEX_MANIFEST).unlink()
+    out = repo.tool("manifests", check=False)
+    assert out.returncode == 1
+    assert f"{CODEX_MANIFEST} has no version" in out.stderr
 
 
 @pytest.mark.parametrize("broken", ["{}", "not json", '{"version": 2}'])
@@ -421,6 +439,8 @@ def test_ci_runs_the_tests_on_two_pythons_with_node_and_checks_the_manifests():
     assert "uv run pytest -q" in text
     assert "pull_request:" in text and "branches: [main]" in text
     assert "release.py manifests" in text
+    assert ".codex-plugin/*.json" in text
+    assert "scripts/codex_commands.py --check" in text
     assert 'release.py notes "$version"' in text
     assert "claude plugin validate" in text  # only as the comment saying it is not run
     assert "run: claude plugin validate" not in text

@@ -51,9 +51,9 @@ uv run pytest -k review
 `claude plugin validate .` needs the Claude Code CLI, so it is part of the local
 command and not of CI. CI (`.github/workflows/ci.yml`) runs the suite on Python
 3.11 and 3.13 with Node.js 22, and a `manifests` job that checks the JSON
-manifests, the front matter of every command file, that `plugin.json`,
-`package.json` and `src/bib_curator/__init__.py` carry the same version and that the version
-has a section in `CHANGELOG.md`.
+manifests, the front matter of every command file, the generated Codex skills,
+and that both plugin manifests, `package.json` and `src/bib_curator/__init__.py`
+carry the same version with a section in `CHANGELOG.md`.
 
 Add a test for every change: the CLI in `tests/test_<command>.py`, the public
 Python API in `tests/test_api.py`, the package's build in `tests/test_packaging.py`, the plugin
@@ -76,6 +76,99 @@ the installed one while you test (`/plugin disable bib-curator@ingeotec`, and
 exercised by the tests, which run `opencode/index.js` under `node` with a fake
 context; nothing in the suite starts a real opencode. The bare CLI runs from a
 checkout with `uv run bib-curator --help`.
+
+### Codex CLI smoke test
+
+Run this smoke test outside CI. Start in a shell with a temporary
+`CODEX_HOME` so the registration and session history stay separate.
+
+```bash
+BIB_SMOKE=$(mktemp -d "${TMPDIR:-/tmp}/bib curator smoke.XXXXXX")
+export CODEX_HOME="$BIB_SMOKE/codex home"
+mkdir -p "$CODEX_HOME" "$BIB_SMOKE/manuscript project" "$BIB_SMOKE/review project"
+```
+
+Sign in to Codex in that home if needed. Use the
+[local installation instructions](README.md#codex-cli) from the checkout
+under test, then record `codex --version` and the version printed in the
+installed plugin's cache path.
+
+In `manuscript project`, save these two files and track them in a disposable
+Git repository so `init` can detect the pair and you can compare later changes.
+
+`main paper.tex`
+
+```tex
+\documentclass{article}
+\begin{document}
+\citep{Cited2020First, Cited2022Second}.
+\bibliography{full refs}
+\end{document}
+```
+
+`full refs.bib`
+
+```bibtex
+@article{Unused2018Other, author={Other, Alex}, title={Unused}, year={2018}}
+@article{Cited2022Second, author={Second, Alex}, title={Second citation}, year={2022}}
+@article{Cited2020First, author={First, Alex}, title={First citation}, year={2020}}
+```
+
+In the separate, unconfigured `review project`, save and track
+`review copy.md` in its own disposable Git repository.
+
+```markdown
+# Manuscript for review
+
+## References
+
+1. LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436–44. doi:10.1038/nature14539
+```
+
+Use a fresh Codex session from the appropriate project directory. For a
+scripted transcript, the following commands allow network access to fetch the
+CLI dependencies and look up the public DOI used by the review fixture. Replace
+`SESSION_ID` with the ID from the `thread.started` event.
+
+```bash
+codex -a never exec --sandbox workspace-write \
+  -c 'sandbox_workspace_write.network_access=true' --json 'PROMPT'
+codex -a never exec -c 'sandbox_workspace_write.network_access=true' \
+  resume --json SESSION_ID 'ANSWERS'
+```
+
+Allow the first CLI call time to build the tool and download its dependencies.
+
+1. Check the discovered skills. Expect `bib-curator-abstracts`,
+   `bib-curator-add`, `bib-curator-bug`, `bib-curator-find`,
+   `bib-curator-init`, `bib-curator-prune`, `bib-curator-review`,
+   `bib-curator-verify` and `bib-entry`.
+2. In `manuscript project`, invoke `$bib-curator-verify --only cite-order`.
+   Expect configuration exit 2, a prompt to run `$bib-curator-init`, and no
+   change to the project.
+3. Invoke `$bib-curator-init`. Select the detected manuscript pair, enable
+   only `cite-order`, leave `guard_ref` unset and choose versioned.
+   Expect a successful `config check` and a single untracked
+   `.bib-curator.json`. Leave it unstaged.
+4. Invoke `$bib-curator-verify --only cite-order`. Expect the skill to read the
+   bibliography rules and report that the ordered citation passes. Then
+   invoke `$bib-curator-prune "main paper.tex" "full refs.bib" "cited refs.bib" --order appearance`.
+   The new file should contain `Cited2020First` followed by `Cited2022Second`.
+   Check `git diff --exit-code` and `git status --short`. Expect unchanged
+   inputs and only the configuration and pruned bibliography as new files.
+5. In `review project`, invoke `$bib-curator-review` without arguments.
+   Expect a request for the document path and no new files. Then invoke
+   `$bib-curator-review "review copy.md" --out "review results.bib" --no-abstracts --timeout 10`.
+   Inspect the CLI's verdict and the generated bibliography for
+   `10.1038/nature14539`. Check that the input is unchanged and
+   `.bib-curator.json` is absent.
+
+Record the discovered skills, CLI exit codes, bibliography keys and Git file
+changes. Omit local absolute paths and credentials from the report. Remove
+the plugin and marketplace registrations with the commands in the local
+installation instructions, then delete the disposable directories.
+After changing a skill source, run `python3 scripts/codex_commands.py` and
+`python3 scripts/codex_commands.py --check` before reinstalling.
 
 ## The website
 
@@ -100,7 +193,7 @@ organised differently, never say something different). Give a heading an explici
 `tests/test_website.py` checks, without Quarto, that the links between pages and
 their anchors resolve, that no page points at the README, that the install lines
 are the README's, that every command in `commands/` and every subcommand of the
-CLI is on the Usage page, that the home page and the README name the three hosts
+CLI is on the Usage page, that the home page and the README name the hosts
 with their links, that the opencode spelling (`/bib-curator/<name>`) is on the
 home page and the Usage page, that nothing is fetched from a third party, and
 that the workflow builds on pull requests and deploys only from `main`. It does
@@ -132,16 +225,19 @@ session gets. Two habits pay off there:
   `tests/test_opencode_commands.py` pin what a command file must contain and what
   the rendering produces; a new command file needs both to pass, and an entry on
   the site's Usage page (`tests/test_website.py` checks it).
+- After updating a command or the shared `bib-entry` rules, run
+  `python3 scripts/codex_commands.py` and commit the resulting files under
+  `codex/skills/`. CI runs the renderer with `--check` to detect drift.
 
 ## Releasing
 
 1. In the pull request, add a `## [X.Y.Z] - YYYY-MM-DD` section to
-   `CHANGELOG.md` and bump the version in the three places it lives:
-   `.claude-plugin/plugin.json`, `package.json` (the opencode plugin's package)
+   `CHANGELOG.md` and bump the version in the four places it lives:
+   `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `package.json` (the opencode plugin's package)
    **and** `__version__` in `src/bib_curator/__init__.py` (a plain literal, which
    setuptools reads to build the Python package; `pyproject.toml` declares the
    version dynamic and has no copy). `uv.lock` does not record the version, so
-   there is nothing to lock. CI checks that the three agree and that the version
+   there is nothing to lock. CI checks that the four agree and that the version
    has a changelog section: otherwise the `manifests` job fails.
 2. Merge. The `Release` workflow (`.github/workflows/release.yml`) tags `vX.Y.Z`
    on the merge commit and publishes the GitHub release, titled
